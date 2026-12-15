@@ -1,0 +1,15 @@
+.env
+.env.*
+*.key
+*.pem
+*.log
+*.sqlite*
+__pycache__/
+.venv/
+*.part
+*.gguf
+*.safetensors
+*.tar.gz
+/models/
+/outputs/
+/runtime/

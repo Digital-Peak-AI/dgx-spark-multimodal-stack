@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-15",
+  "scope": "Public reference files. The operator's deployed model hashes and local changes have not been verified. See PROVENANCE.md.",
+  "hardware_validated_on": null,
+  "llm_runtime": {
+    "version": "v0.8.4",
+    "source": "https://github.com/sf-stav/veloGB10",
+    "revision": "473207e9949c1ea35692c0a85ba81b832aa08c5c",
+    "asset": "https://github.com/sf-stav/veloGB10/releases/download/v0.8.4/velogb10-v0.8.4-gb10-sm121.tar.gz",
+    "bytes": 55651928,
+    "sha256": "f0fdd6b1bce0ab4d6329bd5e775a039408ba8e5503b30817410a34594554ba6b",
+    "binary_sha256": "b137f3be4f44a46851f02d4810328fc67ece3f51b93c5f71838b2348547bac01"
+  },
+  "software_sources": {
+    "image": "https://github.com/leejet/stable-diffusion.cpp",
+    "agents": "https://github.com/NousResearch/hermes-agent",
+    "asr": "https://github.com/unslothai/llama.cpp",
+    "video": "https://github.com/hao-ai-lab/FastVideo",
+    "offline_tts": "https://github.com/QwenLM/Qwen3-TTS"
+  },
+  "models": [
+    {
+      "group": "llm",
+      "source": "https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3",
+      "revision": "69e33439ae950f17bcbe95c98f117d80f759ab6d",
+      "variant": "3.05bpw_h5_ng5",
+      "files": [
+        {"path": "LICENSE", "bytes": 3235, "sha256": "a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08"},
+        {"path": "chat_template.jinja", "bytes": 8952, "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"},
+        {"path": "config.json", "bytes": 5081, "sha256": "92ce0839c71b5a39988299fe38206a32fea50586be54378d424fc0eb035a44c0"},
+        {"path": "generation_config.json", "bytes": 202, "sha256": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"},
+        {"path": "merges.txt", "bytes": 3353259, "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"},
+        {"path": "model-00001-of-00007.safetensors", "bytes": 8494539639, "sha256": "248b0490f3a178e051ee8d2608ef151a302940ad36e91685ca47a0d10532d966"},
+        {"path": "model-00002-of-00007.safetensors", "bytes": 8175800810, "sha256": "b51039a706e5a76fed2a1eb9a6eec91b9e982a24863886097d552e6fbb531680"},
+        {"path": "model-00003-of-00007.safetensors", "bytes": 8175819368, "sha256": "053f5337aabd57297d0fb65203e2f269cdb1c45b848e7169deb79fadf170ca4f"},
+        {"path": "model-00004-of-00007.safetensors", "bytes": 8175819368, "sha256": "eb3ee11406c138b09e5208bd26dec57d9d438bb20d30f7c847acd2aea2e2f428"},
+        {"path": "model-00005-of-00007.safetensors", "bytes": 8175819368, "sha256": "d188dced0538cd85a5780d5778ec94028507274541547ab4e0552721e6a703a3"},
+        {"path": "model-00006-of-00007.safetensors", "bytes": 8175819368, "sha256": "3792d95808ec804535280578d200f9424ddf26613361330da2f19a11813d751e"},
+        {"path": "model-00007-of-00007.safetensors", "bytes": 2959581433, "sha256": "ce89387b7c29aab893dfeffa017830c9372458ee64e6e89a3edcb8ab8c11030f"},
+        {"path": "model.safetensors.index.json", "bytes": 32762977, "sha256": "318339ceddd7a54e422ba48a581823bcd87a455b8fa69baf4a883825106bc8dd"},
+        {"path": "mtp_hyper_connection_mixer_patch.safetensors", "bytes": 13128048, "sha256": "9b29ae89413854802076ad392809abe4d91a1e61a6bc08193dad8271a7510953"},
+        {"path": "ngram_embedding.safetensors", "bytes": 32640183408, "sha256": "32006bf33c1e079414be3d3b4099c9425112ca9666b045a3e48924237d1a372e"},
+        {"path": "preprocessor_config.json", "bytes": 390, "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"},
+        {"path": "quantization_config.json", "bytes": 96643262, "sha256": "c6ad4cb2f24b2d2cab6362e94a4646b8ffa3c76b08002595dd36de93c0028a91"},
+        {"path": "tokenizer.json", "bytes": 12809320, "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"},
+        {"path": "tokenizer_config.json", "bytes": 17928, "sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"},
+        {"path": "video_preprocessor_config.json", "bytes": 385, "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"},
+        {"path": "vocab.json", "bytes": 6722759, "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"}
+      ]
+    },
+    {
+      "group": "image",
+      "source": "https://huggingface.co/unsloth/Qwen-Image-2.1-GGUF",
+      "revision": "2c31ccd392b367a6637841a143813320a02dff55",
+      "files": [
+        {"path": "qwen-image-2.1-Q8_0.gguf", "bytes": 7640860384, "sha256": "c0ed4b2ffd56cbe9c3df1e4a4098045256484ebe94ba5a7e4338d35ec046baa5"}
+      ]
+    },
+    {
+      "group": "image",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "revision": "aacf31a6d48e707f352ecba714cee0680da3479b",
+      "files": [
+        {"path": "vae/qwen_image_2.1_vae_bf16.safetensors", "bytes": 675509688, "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"}
+      ]
+    },
+    {
+      "group": "image",
+      "source": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF",
+      "revision": "b93a7ee713758252c555be4210c00540df954dc2",
+      "files": [
+        {"path": "Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf", "bytes": 5148699488, "sha256": "e3d1a6e87c5cb31e054f2c3bc0dd82ffde052f613de5eef3665b7bd33c9b703e"}
+      ]
+    },
+    {
+      "group": "asr",
+      "source": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF",
+      "revision": "3b2c29585c2180452ccb14d3b6b58127f352400d",
+      "files": [
+        {"path": "Qwen3-ASR-1.7B-Q8_0.gguf", "bytes": 2165035232, "sha256": "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d"},
+        {"path": "mmproj-Qwen3-ASR-1.7B-BF16.gguf", "bytes": 641774016, "sha256": "bcce9cc8214aa8b853e379df109f9c809d65857e2f20e26603d600a89f0e0ec2"}
+      ]
+    },
+    {
+      "group": "tts",
+      "source": "https://huggingface.co/ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF",
+      "revision": "ca27d74bc954b73dadab5b71ca265d87fc861a7c",
+      "files": [
+        {"path": "Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf", "bytes": 1847874400, "sha256": "ac7931aeb2e7aad1a6ed6602d353a5679c9d096b18ce8204ac730a8408d572e1"},
+        {"path": "mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf", "bytes": 446422912, "sha256": "6fd65188839bcd6ecc91b277ad471e22a0edfada4699a0fe82f1165c18cfcce2"}
+      ]
+    },
+    {
+      "group": "h3",
+      "source": "https://huggingface.co/FastVideo/FastH3-QAD-v2",
+      "revision": "a0dc05a76acdba7733c196b67b424889b6a2272b",
+      "files": [
+        {"path": "audio_scheduler/scheduler_config.json", "bytes": 97, "sha256": "d1ebb13a00722b864c8b306e85bfa61ffee4350c7a809c589b4163441800f31f"},
+        {"path": "audio_vae/config.json", "bytes": 2271, "sha256": "9a3c645ff892b376c6f5f4c8685964cd75474731af594ff058492a0000caabb6"},
+        {"path": "audio_vae/diffusion_pytorch_model.safetensors", "bytes": 605429340, "sha256": "52c59e67ba8de5477c81bfbced0327aabf500f1bfdeefd5ee754529241cb26cb"},
+        {"path": "fastvideo_inference.json", "bytes": 911, "sha256": "cf8ab9fd3949cae5c700f67711429e27b54e0868f432018da19a674d3d2f9e2a"},
+        {"path": "model_index.json", "bytes": 2608, "sha256": "3817aa39f426eb97db62740573a7538c9a998032bd40ed5b6f42a258e93337a2"},
+        {"path": "modular_model_index.json", "bytes": 2608, "sha256": "3817aa39f426eb97db62740573a7538c9a998032bd40ed5b6f42a258e93337a2"},
+        {"path": "processor/chat_template.json", "bytes": 5499, "sha256": "5c72a170d2a4a1a3bc5adad2e689ae28138a9700e5b8c96c0266331e86c0acce"},
+        {"path": "processor/merges.txt", "bytes": 1671839, "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"},
+        {"path": "processor/preprocessor_config.json", "bytes": 390, "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"},
+        {"path": "processor/tokenizer.json", "bytes": 7032403, "sha256": "a5d85b6dcc535e6b93115a9ef287e6132fdbf30270da6218194ba742261173c7"},
+        {"path": "processor/tokenizer_config.json", "bytes": 11003, "sha256": "a07e942ac874baa13758de8d1fbdb186683cc03416b5589e1b6671c6b3057c68"},
+        {"path": "processor/video_preprocessor_config.json", "bytes": 385, "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"},
+        {"path": "processor/vocab.json", "bytes": 2776833, "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"},
+        {"path": "scheduler/scheduler_config.json", "bytes": 98, "sha256": "4c8e640b2150ac967dc359859964a20ca3aef50c3034016bdf5cfb53ef17586d"},
+        {"path": "text_encoder/chat_template.json", "bytes": 5499, "sha256": "5c72a170d2a4a1a3bc5adad2e689ae28138a9700e5b8c96c0266331e86c0acce"},
+        {"path": "text_encoder/config.json", "bytes": 1930, "sha256": "0d58b4f74ea66343d13d05eafe76f39faf9ec178985c0e80084cb93a733cf7f8"},
+        {"path": "text_encoder/merges.txt", "bytes": 1671839, "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"},
+        {"path": "text_encoder/model-00001-of-00004.safetensors", "bytes": 4290567132, "sha256": "969e7d251a873d16d3f487d9a5e82f8901132cfac9344530aa4e25ba9338e9e7"},
+        {"path": "text_encoder/model-00002-of-00004.safetensors", "bytes": 4270035088, "sha256": "ff092cd64c489ce4609a08ba5d9f8548591bf835cd98fa4154a7eccd0ea16dfd"},
+        {"path": "text_encoder/model-00003-of-00004.safetensors", "bytes": 4241221712, "sha256": "3dab4af0342cfc9b31839458d059327c7cd1e5be1fe779ded253939cabb36a51"},
+        {"path": "text_encoder/model-00004-of-00004.safetensors", "bytes": 3659204564, "sha256": "628852eb94bd2e3c297d120683f900b49051f236e2cd9d1f26476c30cedc2add"},
+        {"path": "text_encoder/model.safetensors.index.json", "bytes": 159196, "sha256": "8693c89448b838afcdf34df8baf380ceaf2a537e7921ac611085c8087cb0e858"},
+        {"path": "text_encoder/preprocessor_config.json", "bytes": 390, "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"},
+        {"path": "text_encoder/tokenizer.json", "bytes": 7032403, "sha256": "a5d85b6dcc535e6b93115a9ef287e6132fdbf30270da6218194ba742261173c7"},
+        {"path": "text_encoder/tokenizer_config.json", "bytes": 11003, "sha256": "a07e942ac874baa13758de8d1fbdb186683cc03416b5589e1b6671c6b3057c68"},
+        {"path": "text_encoder/video_preprocessor_config.json", "bytes": 385, "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"},
+        {"path": "text_encoder/vocab.json", "bytes": 2776833, "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"},
+        {"path": "tokenizer/merges.txt", "bytes": 1671839, "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"},
+        {"path": "tokenizer/tokenizer.json", "bytes": 7032403, "sha256": "a5d85b6dcc535e6b93115a9ef287e6132fdbf30270da6218194ba742261173c7"},
+        {"path": "tokenizer/tokenizer_config.json", "bytes": 11003, "sha256": "a07e942ac874baa13758de8d1fbdb186683cc03416b5589e1b6671c6b3057c68"},
+        {"path": "tokenizer/vocab.json", "bytes": 2776833, "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"},
+        {"path": "transformer/adaln_tables.pt", "bytes": 154971509, "sha256": "2ae3bdebed7d92a71ba930da9cabacafed92c3c2aa550a284f324aba7841a234"},
+        {"path": "transformer/config.json", "bytes": 547, "sha256": "d1eab6c65e05cca96551a3741fea0269e5764240cb4f90b64166e207b2bc513b"},
+        {"path": "transformer/diffusion_pytorch_model-00001-of-00006.safetensors", "bytes": 5331870504, "sha256": "c1650a7ffce97cc5d0b3b99e226ac237701e753a61d971e6b7870b686876f83a"},
+        {"path": "transformer/diffusion_pytorch_model-00002-of-00006.safetensors", "bytes": 5204410000, "sha256": "d67f2734003051e1723fc55a57d769810f347b0d17af8c7f9c618ef6db6b0056"},
+        {"path": "transformer/diffusion_pytorch_model-00003-of-00006.safetensors", "bytes": 5204410000, "sha256": "cffd8d067f0f85ee378fba7f88b5d6416ceffaa75139f7d4d467abb55c7c3ea7"},
+        {"path": "transformer/diffusion_pytorch_model-00004-of-00006.safetensors", "bytes": 5204410000, "sha256": "db41a003f6d23abf7c64e5709e99e8dc897436da9557f9d33dc4fb1cff03dba0"},
+        {"path": "transformer/diffusion_pytorch_model-00005-of-00006.safetensors", "bytes": 5204410000, "sha256": "1e69e359939bbf2c4fe269d7a0d652ee6fd3c6511a6ace83e079da4479307289"},
+        {"path": "transformer/diffusion_pytorch_model-00006-of-00006.safetensors", "bytes": 1561345392, "sha256": "de2bcf98a5b91da3914853b6524b1138201f98868ee8e38951038b8e30bbac9b"},
+        {"path": "transformer/diffusion_pytorch_model.safetensors.index.json", "bytes": 34166, "sha256": "da4016ceeaa9d23f6152d71b8befbde91c445ccdf6957c4a3a88944740929921"},
+        {"path": "transformer/nvfp4_weights.safetensors", "bytes": 11921994548, "sha256": "1ad3eddd512bba7beef35a4bc1145547399d98629a810cff159af2fbe457cd1e"},
+        {"path": "vae/config.json", "bytes": 2012, "sha256": "096b26aca6ec00998d5dd976de5b6e80b598b67eef6a511744880e45679562a7"},
+        {"path": "vae/diffusion_pytorch_model.safetensors", "bytes": 4225603880, "sha256": "73fc5a61caeba438633eb8f8efd3a57f4915adfa46731a1c991312c724a3b5cc"},
+        {"path": "vae/minimax_h3_video_vae_int8_convrot.safetensors", "bytes": 2137493384, "sha256": "f11f8b9b96c9dd22b36bc6c18464b6929c207d247e6d865d90fe31588e58e7e2"}
+      ]
+    }
+  ]
+}
