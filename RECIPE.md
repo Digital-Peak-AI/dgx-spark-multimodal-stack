@@ -1,6 +1,6 @@
 # Running a multimodal stack on one DGX Spark
 
-[Overview](README.md) · [Benchmarks](BENCHMARKS.md) · [Components](components.json) · [Sources and validation](PROVENANCE.md)
+[Overview](README.md) · [Benchmarks](BENCHMARKS.md) · [Hermes integration](docs/HERMES-INTEGRATION.md) · [Components](components.json) · [Sources and validation](PROVENANCE.md)
 
 The core consists of a resident image server, a single language model and Hermes. Start with the two servers and a direct request to each. Add speech or schedule video only after you have a working baseline.
 
@@ -103,6 +103,16 @@ Keep each version in its own directory so you can switch back to an earlier bina
 
 ## Start the core
 
+The December 15 boot record places the image server first, then the language engine, FastH3 and the render queue. The Hermes gateway runs as a separate user service. The production boot sequence does **not** start ASR.
+
+| Service | Usual state | During an H3 render |
+| --- | --- | --- |
+| Image, port 1234 | Loads first and stays resident | Remains loaded |
+| Language engine, port 10994 | Resident, six serving lanes | Remains loaded |
+| FastH3, port 8790 | Starts after the LLM and takes queued work | Renders the scheduled clip |
+| Qwen3-ASR, port 10995 | Manually started on the observed boot. GPU model unloads after 120 s idle. | Service pauses. Automatic restoration after a failed job is unverified. |
+| Speech synthesis | Hermes uses Piper. Separate Qwen3-TTS on port 10996 starts on demand. | No concurrent speech-generation measurement is available. |
+
 ### 1. Load the image service first
 
 On the reference machine, starting the image server after a large LLM allocation sometimes prevented CUDA context creation. Start the image server first. This observation applies to the reported build and memory state.
@@ -136,7 +146,7 @@ runtime/velo-0.8.4/velogb10/gb10_inference \
   --kv-spill auto --ple-ram ssd --vision-embed-cache-mb 0
 ```
 
-The example keeps the runtime's default memory watchdog. The operator reported `--mem-watchdog-gb 0` and `--fit-floor-gb 5`. We could not confirm the second option in the tagged source or published executable, so the example omits both overrides. The measured clients suppressed thinking per request.
+The example keeps the runtime's default memory watchdog. The operator reported `--mem-watchdog-gb 0` and `--fit-floor-gb 5`. We could not confirm the second option in the tagged source or published executable, so the example omits both overrides. The [corrected language benchmark](BENCHMARKS.md#test-conditions) used medium reasoning. The headline client below sends `enable_thinking: false` for its own request.
 
 ### 3. Check the output
 
@@ -152,25 +162,28 @@ If the engine advertises a different model identifier, pass `--model` with that 
 
 ### 4. Route Hermes to the local endpoint
 
-Configure [Hermes Agent](https://github.com/NousResearch/hermes-agent) with its OpenAI-compatible provider. Use these as routing values in the configuration supported by your installed Hermes version.
+The [integration guide](docs/HERMES-INTEGRATION.md) describes Hermes v0.21.7 at `71d34bad1045610252eda02ee79549436896e784`. Its gateway used installer-managed, free-threaded CPython 3.14.7. The [routing example](configs/hermes/config.yaml.example), [environment template](configs/hermes/.env.example) and [gateway reference unit](systemd/hermes-gateway.service) contain placeholders for local settings.
 
 | Setting | Reported value |
 | --- | --- |
 | API base | `http://127.0.0.1:10994/v1` |
 | Model | `Qwen3.8-Flash-Next` |
-| Main, fallback, delegation, judge and compression | Same local engine |
-| Compression | `enable_thinking: false`, temperature 0.3, threshold 0.7, target 0.4 |
+| Main chat | Inherits the engine default of thinking on at medium effort |
+| Fallback and judge | Same local engine |
+| Delegation | `reasoning_effort: 0`, up to ten child conversations sharing the engine's six lanes |
+| Scheduled jobs | `reasoning_effort: none` set at creation, as shown in the [synthetic example](examples/hermes-scheduled-job.md) |
+| Compression | `enable_thinking: false`, `reasoning_effort: none`, temperature 0.3, threshold 0.7, target 0.4 |
 | Stale timeout | 1,800 s to accommodate loading |
 
-Ask Hermes for another headline and check that the local server recorded the request. Routing every role to one engine means a failure there affects every role, including the fallback.
+All of these routes depend on the same endpoint. During an outage the fallback is also unavailable. The scheduler recorded 77 job definitions. Its design target of 200 jobs gives no measure of simultaneous requests or successful completions.
 
 
 ## Add speech recognition
 
-The reference machine ran Qwen3-ASR 1.7B on port 10995. The boot overview places ASR after the LLM, while the ASR notes put it before the LLM. **Image first is the only confirmed dependency.** Test ASR placement separately and record which order succeeds. Keep a CPU build available for a failed GPU allocation.
+The operator started Qwen3-ASR 1.7B manually on port 10995. The production speech wrapper expects an existing server. The [public wrapper](scripts/asr-hermes-stt.sh) adds a readiness check and lock-guarded startup with GPU and CPU paths. That behavior has not been deployed in production or validated on a clean machine.
 
 1. Inspect `python3 models.py asr`. Use `--fetch` to retrieve the Q8_0 text model and **BF16 projector**. The public filenames differ slightly from the local ones in the operator's notes.
-2. Use an [Unsloth llama.cpp](https://github.com/unslothai/llama.cpp) revision with Qwen3-ASR multimodal support. The recorded GPU build targeted `121a-real` with CUDA 13.3. The second build used `-DGGML_CUDA=OFF`. The exact source revision is unknown.
+2. The operator used [Unsloth llama.cpp](https://github.com/unslothai/llama.cpp) at `977c48a25ea5b0db649c018479fa5709a7863108` with built-in Qwen3-ASR support. No manual ASR patch was required. The [GPU launcher](scripts/asr-run.sh) documents the CUDA 13.3 build targeting `121a-real`. The [CPU launcher](scripts/asr-cpu-run.sh) uses a separate `-DGGML_CUDA=OFF` build.
 3. The following example assumes a compatible GPU build with `llama-server` on your path. Use an isolated media directory. The CPU fallback uses the CPU executable and `-ngl 0`.
 
 ```bash
@@ -182,25 +195,27 @@ llama-server --host 127.0.0.1 --port 10995 \
   --sleep-idle-seconds 120
 ```
 
-The reported wrapper converted OGG/Opus to WAV, read the session's `media_marker` from `GET /props` and sent an object prompt to `POST /completions`. The prompt contained the marker in `prompt_string` and base64 audio in `multimodal_data`. The chat completions endpoint failed on this build. The original wrapper and exact prompt formatting remain unavailable.
+The launchers and the foreground command above are alternative ways to supply the same local server. The [connector guide](docs/HERMES-INTEGRATION.md#file-placement-and-environment) maps `HERMES_LOCAL_STT_COMMAND` and `ASR_HOME` to the scripts and points `ASR_MODEL` and `ASR_MMPROJ` at the downloaded files.
 
-For Hermes, the reported provider was `local_command` with `HERMES_LOCAL_STT_COMMAND` pointing to the operator's wrapper. To validate your integration, transcribe a recording you can share, wait more than 120 seconds and repeat. Compare the transcripts, response codes and reload delay. Repeat with the CPU build.
+The wrapper converts audio to 16 kHz mono WAV. The [Python client](scripts/asr-transcribe.py) reads a per-start `media_marker` from `GET /props` and sends an object prompt to `POST /completions`. The prompt contains the marker in `prompt_string` and base64 audio in `multimodal_data`. On the reported build the chat endpoint could return plausible text without processing the audio.
 
 ## Add speech synthesis
 
-| Use | Reference path | How to check it |
+| Use | Reference path | Output or timing scope |
 | --- | --- | --- |
-| Live voice | Qwen3-TTS 12Hz 1.7B Base, Q8_0 GGUF and matching projector on a TTS-capable `llama-server`, port 10996 | Confirm 24 kHz mono signed 16-bit little-endian audio and listen to the result |
+| Live voice | Qwen3-TTS 12Hz 1.7B Base, Q8_0 GGUF and matching projector on a TTS-capable `llama-server`, port 10996 | Streaming 24 kHz mono signed 16-bit little-endian audio |
 | Offline narration | Python 3.12 with `qwen-tts`, CUDA-enabled PyTorch, SoX, ONNX Runtime and einops | Use VoiceDesign for a new voice or reuse one Base voice prompt for consistent narration across chunks |
-| Chat fallback | Piper with `en_US-lessac-medium.onnx` | Check the selected provider before attributing a timing to Qwen |
+| Hermes default | Piper on CPU with `en_US-lessac-medium.onnx` | Piper has no separate timing in this ledger. |
 
-The live process starts on demand with `-ngl 99 -c 4096`. The reported `POST /tts` accepts `input`, `speaker_ref_b64`, `speaker_ref_text`, `response_format: "pcm16"` and `stream: true`. The service needs a matching reference recording and verbatim transcript. Use a recording you have permission to use. The exact server build and offline environment are unconfirmed.
+The Qwen live process starts on demand with `-ngl 99 -c 4096`. The original direct synthesis notes describe `POST /tts` with `input`, `speaker_ref_b64`, `speaker_ref_text`, `response_format: "pcm16"` and `stream: true`. The Meet adapter separately uses `HERMES_MEET_TTS_URL` on port 10996 with `/v1/audio/speech`. Google Meet provides transport and captions. The custom meeting adapter, voice samples and exact server build are outside this package.
 
-Try the sentence “The first tomatoes ripened above the city this morning.” Record generation time and playable audio duration separately. Listen for missing words before comparing the [real-time factor](BENCHMARKS.md#speech-synthesis).
+For the reference-conditioned path, use a recording you have permission to use and a matching verbatim transcript. An example narration line is “The first tomatoes ripened above the city this morning.” The reported [real-time factor](BENCHMARKS.md#speech-synthesis) applies only to live Qwen synthesis.
 
 ## Schedule H3 video
 
-The operator queued image-to-video jobs with FastVideo and FastH3-QAD-v2 NVFP4. The queue held one render session open and kept the LLM resident. The public checkpoint files alone cannot recreate the composed checkpoint or queue.
+The operator queued image-to-video jobs with FastVideo and FastH3-QAD-v2 NVFP4. The queue held one render session open alongside the resident LLM and image service. The public checkpoint files alone cannot recreate the composed checkpoint or queue.
+
+The earlier repeated-render allocation problem is reported resolved on this build. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing.
 
 | Setting | Recorded value |
 | --- | --- |
@@ -213,9 +228,9 @@ The operator queued image-to-video jobs with FastVideo and FastH3-QAD-v2 NVFP4. 
 
 1. Queue a clean original reference image for each segment. The operator ran the longest segment first and avoided conditioning on the previous segment's last frame.
 2. Inspect host availability, swap and GPU process allocations with the commands below. The operator used a 1 GB available-memory floor alongside a separate check of resident GPU allocations. The complete admission calculation is unavailable. Crossing that floor alone does not establish that a render will fit.
-3. Keep the image and language servers resident. Pause ASR during the render window and defer the job if its working set will not fit. The operator reported allocator problems after roughly two large renders per boot.
+3. Keep the image and language servers resident. Pause ASR during the render window and defer the job if its working set will not fit. The example ASR wrapper is unaware of the video queue and could start ASR if a voice request arrives.
 4. With a complete checkpoint and job configuration, the reported entry point was `fastvideo generate --config "$JOB_YAML"`. Record the input, seed, profile, actual wall time and output duration. The [queue timings](BENCHMARKS.md#h3-video) give a planning range.
-5. After completion or failure, confirm that ASR is back and transcribe a short test clip before accepting new voice jobs. The original queue's automatic failure handling is unverified.
+5. ASR availability after a failed render remains unconfirmed. The queue's failure and restoration logic is outside this package.
 
 ## Check service state and recover
 
@@ -230,10 +245,9 @@ journalctl -k -b --no-pager | grep -Ei 'Xid|out of memory|No memory available'
 | Service answers a probe but the example fails | Check the actual model ID, loaded files, service logs and response status. Repeat the smallest failing request. |
 | Generation slows down | Check cache state, competing renders, active streams and thermal pacing before changing lane count. |
 | Engine exits with code 70 or the kernel logs Xid 31 | Record the fault and allocation state. Pause new work. Check whether the supervisor restored service and run a real request before reopening the queue. |
-| GPU context creation fails | Verify image-first startup and available memory. Try the CPU speech build. |
-| Repeated large renders stop fitting | Defer further jobs. The operator sometimes needed a planned reboot. Do not assume an automatic restart will recover the GPU. |
+| GPU context creation fails | Check image-first startup and available memory. The CPU speech build avoids allocating a new CUDA context. |
 | Weights appear missing after restart | Check external mounts and file integrity before starting another download. |
 
-The original machine used a user-level boot service to start its components in order. The standalone LLM unit was under that service's control. The foreground examples above install no background services and make no changes to host policy, swap or boot settings.
+The user-level boot service controls the LLM unit on the reference machine. The operator reported a 30-second retry interval and an incident on December 13 when recovery took several minutes. In-flight requests were lost. The foreground examples above install no background services and make no changes to host policy, swap or boot settings.
 
-For a new test, record your own startup order, active services, timing, errors and manual interventions in a [reproduction report](.github/ISSUE_TEMPLATE/reproduction.md).
+A [reproduction report](.github/ISSUE_TEMPLATE/reproduction.md) can capture the startup order, active services, timing, errors and manual interventions for an observed issue.

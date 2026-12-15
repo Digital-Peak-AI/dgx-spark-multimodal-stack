@@ -1,8 +1,10 @@
 # One Spark. An AI production studio.
 
-Digital Peak runs agents, image generation, scheduled H3 video and local speech on one NVIDIA DGX Spark. This repository documents how the services share memory and what each workload took on the operator's machine.
+Digital Peak runs agents, image generation, scheduled H3 video and local speech on one NVIDIA DGX Spark. This **reference recipe** documents how the services share memory and what each workload took on the operator's machine.
 
-**[Read the recipe](RECIPE.md)** · **[Explore the benchmark tables](BENCHMARKS.md)** · [Check the model manifest](components.json) · [See what was verified](PROVENANCE.md)
+**[Read the recipe](RECIPE.md)** · **[Explore the benchmark tables](BENCHMARKS.md)** · [Hermes integration](docs/HERMES-INTEGRATION.md) · [Model manifest](components.json) · [Sources and validation](PROVENANCE.md)
+
+**December 16, 2026 update** · The repository now includes sanitized Hermes routing and environment templates, a gateway reference unit, a synthetic scheduled job and Qwen3-ASR connector scripts. The full stack has not been validated on a clean machine.
 
 ## What one Spark delivered
 
@@ -11,23 +13,35 @@ Digital Peak runs agents, image generation, scheduled H3 video and local speech 
 | [Prompt processing](BENCHMARKS.md#prompt-processing) · 1,536 and 6,096 tokens | 1,209 and 1,415 tokens/s |
 | [Original prose](BENCHMARKS.md#single-stream) · 400 tokens, one stream | **68.7 and 71.0 tokens/s** |
 | [Three concurrent streams](BENCHMARKS.md#concurrency) · aggregate including startup wait | 57.4 tokens/s (~1.15× single stream) |
-| [Warm image](BENCHMARKS.md#image-generation) · Qwen Image 2.1, 40 steps | ~130 s |
+| [Warm image](BENCHMARKS.md#image-generation) · Qwen Image 2.1, 40 steps, resolution unrecorded | ~130 s (~2.2 min) |
+| [Heavier image run](BENCHMARKS.md#image-generation) · reference-conditioned or larger generation | 394.8 s (~6.6 min) |
 | [H3 video](BENCHMARKS.md#h3-video) · 832 × 480, 243 frames, ~10 s of playback | ~50 min best case, ~75–80 min overnight |
-| [Transcription](BENCHMARKS.md#speech-recognition) · Qwen3-ASR 1.7B | ~2.2 s/chunk on GPU, ~7.2 s/chunk on CPU |
-| [Speech synthesis](BENCHMARKS.md#speech-synthesis) · Qwen3-TTS 1.7B | ~0.4 real-time factor, 24 kHz mono |
+| [Transcription](BENCHMARKS.md#speech-recognition) · same 25-second clip, warm Qwen3-ASR 1.7B | ~2.2 s on GPU, ~7.2 s on CPU |
+| [Live speech synthesis](BENCHMARKS.md#speech-synthesis) · Qwen3-TTS 1.7B GGUF | ~0.4 real-time factor (~2.5× playback speed), 24 kHz mono |
 
-The December 15, 2026 text run used Qwen3.8-Flash-Next EXL3 at 3.05 bits per weight on veloGB10 v0.8.4. Image and transcription services were idle, and no video render was running. Media timings come from separate runs. [Full conditions and timing definitions](BENCHMARKS.md#test-conditions) explain which results can be compared.
+The December 15 text benchmark used Qwen3.8-Flash-Next EXL3 at 3.05 bits per weight on veloGB10 v0.8.4 with thinking enabled at medium effort. Image and transcription services were loaded but idle, no H3 render was running and the GPU was around 43–59 °C. Media timings come from separate runs.
+
+Three prose requests together delivered 57.4 tokens/s versus about 50 tokens/s for one request, including startup wait. There was no six-stream benchmark. See the [corrected conditions and timing definitions](BENCHMARKS.md#test-conditions) or the [original December 15 snapshot](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md).
 
 ## How the services fit together
 
-Hermes sends main, delegated, judging and compression requests to **one model with six serving lanes**. The image server loads first and stays resident. The video queue waits for a window with enough memory and pauses speech recognition while it renders. Speech synthesis starts on demand.
+The services share about 121 GB of unified memory. Hermes v0.21.7 routes chat, jobs, delegation, judging and compression to **one model with six serving lanes**. The 131,072-token maximum is a configuration setting. The longest measured prefill was 6,096 tokens.
 
-| Capability | In this repository | Still needed to reproduce the operator's system |
+| Capability | Operating behavior | What the repository includes |
 | --- | --- | --- |
-| Agents and images | Runtime checksums, model references, launch settings, routing and a [text and image example](example.py) | Local model adjustments, exact image build, service launchers and a hardware test |
-| Speech recognition | GPU and CPU settings, model pair and request format | Wrapper, confirmed startup order and sample recording |
-| Speech synthesis | Live and offline paths, GGUF references and output format | Exact serving build and a reusable reference voice |
-| Scheduled H3 video | Checkpoint reference, queue policy and render settings | Composed checkpoint, full YAML, queue scripts and test media |
+| Agents | Main chat inherits medium reasoning. Scheduled jobs, delegation and compression turn thinking off. | [Routing](configs/hermes/config.yaml.example), [environment template](configs/hermes/.env.example), [gateway unit](systemd/hermes-gateway.service) and [synthetic job](examples/hermes-scheduled-job.md). Local model edits and exact production launchers remain unavailable. |
+| Images | Qwen Image 2.1 loads first and stays resident. | [Build and launch settings](RECIPE.md#image-build) and a [text and image client](example.py). The exact production build is unknown. |
+| Speech recognition | The operator started ASR manually. The GPU model unloads after 120 s idle and ASR pauses for video. | [GPU and CPU launchers, wrapper and client](docs/HERMES-INTEGRATION.md#qwen3-asr-connector). The example's automatic startup is new and has not been deployed in production. |
+| Speech synthesis | Piper is the Hermes default. Qwen3-TTS runs on demand for selected workflows. | [Live voice and offline narration notes](RECIPE.md#add-speech-synthesis). Only the live Qwen path has measured synthesis times. |
+| Scheduled H3 video | FastVideo runs FastH3-QAD-v2 alongside the resident language and image services. | [Settings and queue timings](RECIPE.md#schedule-h3-video). The composed checkpoint, full job YAML and queue implementation remain unpublished. |
+
+## Operating the shared machine
+
+The recorded startup order is image server → language engine → FastH3 and its queue. The gateway starts independently. The production boot sequence excludes ASR.
+
+- **Scheduling.** Hermes has 77 defined jobs and a design target of 200. Its limit of ten delegated conversations is separate from the six engine lanes. These settings do not measure successful completions.
+- **Video.** The operator reports the earlier allocation issue is resolved. Roughly three large renders per week is a scheduling choice. Some overnight configurations used 30–40 GB of swap with about 20 MB/s of streaming I/O.
+- **Voice.** The Meet workflow uses external Google Meet transport and captions alongside local inference. Piper and offline narration were not timed separately.
 
 ## Try it
 
@@ -48,6 +62,6 @@ It prints a headline and saves a cover to `outputs/cover.png`. Omit `--image` fo
 
 ## Scope and credits
 
-This is a reference recipe. The client was checked against simulated services. A clean DGX Spark rebuild remains unverified. The repository excludes model weights, private jobs, credentials, voice recordings and meeting integrations.
+The text and image client was checked against simulated services. The [Hermes evidence summary](PROVENANCE.md#hermes-v2-evidence) describes separate checks on the operator's machine. Model weights, private jobs, credentials, voice recordings and the meeting adapter are excluded.
 
 Digital Peak documented the service coordination, configuration and performance measurements. The [source notes](PROVENANCE.md) credit the model, runtime and framework authors and link to their terms. To share results or report a failure, [open a reproduction report](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/issues/new?template=reproduction.md).

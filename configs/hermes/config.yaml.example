@@ -1,0 +1,185 @@
+# DGX Spark reference configuration for local inference with Hermes Agent.
+# Reported on v0.21.7 at 71d34bad1045610252eda02ee79549436896e784.
+# This example has not been validated on a clean machine.
+# The local endpoint accepted a nonempty placeholder on the reference host.
+# Keep actual secrets in the private profile's .env file. See .env.example.
+# See docs/HERMES-INTEGRATION.md for route settings and optional services.
+
+model:
+  default: Qwen3.8-Flash-Next          # Qwen3.8-Flash-Next, EXL3 3.05 bpw artifact
+  provider: custom
+  base_url: http://127.0.0.1:10994/v1  # velogb10 gb10_inference (see recipe docs)
+  api_key: local-placeholder
+
+providers:
+  custom:
+    request_timeout_seconds: 1800      # long timeouts: local engine under load
+    models:
+      - id: Qwen3.8-Flash-Next
+        base_url: http://127.0.0.1:10994/v1
+        api_key: local-placeholder
+        stale_timeout_seconds: 1800
+      # Add more models here if your engine serves several.
+
+# Secondary entry so the custom provider is discoverable by Hermes' provider registry.
+custom_providers:
+  - name: custom
+    base_url: http://127.0.0.1:10994/v1
+    api_key: local-placeholder
+    model: Qwen3.8-Flash-Next
+    kind: openai
+    name_is_provider: true
+
+# Fallback chain — same engine (single-GPU box: a fallback to another local
+# model would contend for the same unified memory pool; add a hosted provider
+# here if you want a true off-box fallback).
+fallback_providers:
+  - provider: custom
+    model: Qwen3.8-Flash-Next
+    base_url: http://127.0.0.1:10994/v1
+    api_key: local-placeholder
+
+agent:
+  max_turns: 500
+  gateway_timeout: 3600                # hard cap per agent turn (seconds)
+  gateway_timeout_warning_interval: 600
+  gateway_notify_interval: 600
+  restart_drain_timeout: 60            # agent-side drain window; the gateway unit's
+                                       # systemd TimeoutStopSec (90) must EXCEED this
+  api_max_retries: 3
+  service_tier: fast
+  tool_use_enforcement: auto
+  task_completion_verification: true
+  skill_recommends: true
+  clarify_timeout: 600
+  disabled_toolsets:
+    - homeassistant                    # trim to what you actually use
+  reasoning_effort: medium             # Main chat uses the engine default.
+                                       #  - main chat: NO explicit reasoning param on the
+                                       #    wire -> inherits the ENGINE default (thinking ON,
+                                       #    medium). Verified 2026-12-15: /v1/chat/completions
+                                       #    without chat_template_kwargs returns reasoning_content.
+                                       #  - compression: enable_thinking:false + reasoning_effort: none (below)
+                                       #  - scheduled jobs: per-job reasoning_effort none (see cron docs)
+                                       #  - subagents: delegation.reasoning_effort: 0 (below)
+                                       #  - MoA reference calls: capped max_tokens, no thinking block
+
+# ── Context management ───────────────────────────────────────────────────────
+# Reuse the main engine for compression to limit memory pressure.
+compression:
+  enabled: true
+  threshold: 0.7
+  target_ratio: 0.4
+  add_current_role_as_user: false
+  max_attempts: 3
+  summary_review_max_attempts: 2
+  summary_max_chars: 15000
+  summary_passage_char_limit: 8000
+  background_review_max_turns: 16
+  session_starter_user_message_enabled: false
+  hybrid:
+    enabled: false
+  protect_first_turns: 3
+  protect_last_turns: 10
+
+context:
+  engine: compressor                   # built-in compressor backend
+
+auxiliary:
+  compression:
+    provider: custom
+    model: Qwen3.8-Flash-Next
+    base_url: http://127.0.0.1:10994/v1
+    api_key: local-placeholder
+    max_tokens: 4096                   # summary output room
+    temperature: 0.3
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false         # thinking OFF for compression calls
+    reasoning_effort: none
+
+# ── Delegation / subagents ───────────────────────────────────────────────────
+# IMPORTANT: Hermes delegation concurrency (how many parallel subagent
+# CONVERSATIONS Hermes may run) is NOT the same thing as the engine's serving
+# lanes (--max-batch in the engine = how many prompts it forward-computes
+# simultaneously). Hermes requests queue through the engine's lane scheduler.
+delegation:
+  model: Qwen3.8-Flash-Next            # explicit routing (matches production config;
+  provider: custom                     # delegation does NOT silently inherit — these
+  base_url: http://127.0.0.1:10994/v1  # keys are what the installed version exports)
+  api_key: local-placeholder
+  reasoning_effort: 0                  # subagents think-free (fast, cheap)
+  max_iterations: 200                  # per subagent tool-loop cap
+  child_timeout_seconds: 600           # wall-clock cap per subagent
+  max_concurrent_children: 10          # Hermes-side parallelism (see note above)
+  max_spawn_depth: 1                   # subagents cannot spawn further subagents
+  orchestrator_enabled: true
+  subagent_auto_approve: false
+  default_toolsets:                    # inherited when a task omits toolsets
+    - web
+    - file
+    - terminal
+    - browser
+
+# ── Mixture of Agents (optional; currently configured, judge=aggregator) ─────
+moa:
+  preset:
+    reference_models:
+      - Qwen3.8-Flash-Next
+    aggregator_model: Qwen3.8-Flash-Next
+  reference_max_tokens: 600            # caps each reference output
+
+# ── TTS ──────────────────────────────────────────────────────────────────────
+# Core Hermes TTS = Piper (offline, CPU; per-request latency not separately
+# measured). The optional Qwen3-TTS service (llama.cpp :10996) is NOT wired
+# into this block; it is selected by
+# specific workflows (e.g. the Google Meet voice plugin) — see docs.
+tts:
+  provider: piper
+  piper:
+    voice: ~/.hermes/tts/piper/en_US-lessac-medium.onnx   # piper voice .onnx + .onnx.json
+  edge:
+    voice: en-US-AriaNeural            # edge-tts fallback config (cloud, unused)
+
+# ── STT ──────────────────────────────────────────────────────────────────────
+# Speech-to-text is routed through the built-in `local_command` provider via
+# HERMES_LOCAL_STT_COMMAND in ~/.hermes/.env (zero-Python escape hatch).
+# When that env var is set, Hermes uses it for local transcription — see
+# scripts/asr-hermes-stt.sh for the wrapper contract (stdout = transcript text).
+# Note: on the reference box nothing auto-starts the ASR server after a reboot;
+# the public wrapper variant here adds lock-guarded GPU->CPU auto-start as an
+# improvement over production behavior.
+stt:
+  enabled: true
+  local_command_max_capture_bytes: 10485760
+
+# ── Discord platform example (see .env.example for token/allowlist) ─────────
+platforms:
+  discord:
+    enabled: true
+    unauthorized_dm:
+      behaviour: auto_and_admin
+      admin_response: Your profile is not yet registered with this assistant.
+
+# ── Scheduled jobs (cron scheduler runs inside the gateway) ─────────────────
+cron:
+  extra_env_vars: []                   # add env var NAMES jobs may need
+  strip_env_on_cron: false
+  # Per-job wall-clock cap for `script` steps (default 120, clamped 10–3600):
+  # script_timeout_seconds: 300
+
+# ── Display/misc (safe defaults from the working box) ───────────────────────
+display:
+  interface: cli
+  compact: false
+  final_response_markdown: strip
+  streaming:
+    enabled: true
+  tool_progress: all
+  background_process_notification: submit
+  busy_ack_mode: warning
+
+image_input_mode: auto
+
+# Config schema marker (Hermes maintains this; leave as-is after import)
+_config_version: 33

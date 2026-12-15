@@ -1,0 +1,44 @@
+# systemd USER unit for the Hermes gateway (as installed by `hermes gateway install`
+# on the reference DGX Spark, sanitized). Hermes generates and manages this unit —
+# prefer `hermes gateway install` / `hermes gateway start` over manual copies.
+# Shown here so you know what to expect and what to tune.
+#
+# IMPORTANT OPERATIONAL RULE: never restart this with
+#   systemctl --user restart hermes-gateway
+# plain SIGTERM has no graceful-shutdown handler; use:
+#   hermes gateway restart
+#
+# Requires env:
+#   HERMES_GATEWAY_DISABLE_TELEGRAM=1  (skip Telegram if you don't use it)
+#   XDG_DATA_HOME / XDG_CACHE_HOME     (redirect off slow/busy disks if needed)
+# The hermes binary below is the standalone-portable-Cpython wrapper the installer
+# creates (<repo>/.hermes/bin/hermes). The repo lives at ~/.hermes/hermes-agent.
+
+[Unit]
+Description=Hermes Agent gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/YOURUSER/.hermes/hermes-agent/.hermes/bin/hermes --run-module gateway.run_gateway gateway run --accept-hooks
+WorkingDirectory=/home/YOURUSER/.hermes
+Restart=always
+RestartSec=5
+Environment=HERMES_GATEWAY_DISABLE_TELEGRAM=1
+Environment=XDG_DATA_HOME=/home/YOURUSER/.local/share
+Environment=XDG_CACHE_HOME=/home/YOURUSER/.cache
+# Standalone free-threaded CPython 3.14.7 on the reference host (arm64 build
+# on DGX Spark). The wrapper script sets the interpreter path; keep it on PATH:
+Environment=PATH=/home/YOURUSER/.hermes/tools/python-standalone/bin:/usr/local/bin:/usr/bin:/bin
+# Graceful drain window: the systemd stop budget must EXCEED the agent-side
+# drain (agent.restart_drain_timeout: 60) so the drain finishes before SIGKILL —
+# 90 vs 60 satisfies this:
+TimeoutStopSec=90
+# Hard-stop marker + cgroup cleanup are upstream Hermes safety modules:
+ExecStop=/home/YOURUSER/.hermes/hermes-agent/.hermes/bin/hermes --run-module gateway.systemd_stop_mark gateway stop
+# Exit code 75 (EX_TEMPFAIL) = supervisor-requested hard restart:
+RestartForceExitStatus=75
+
+[Install]
+WantedBy=default.target

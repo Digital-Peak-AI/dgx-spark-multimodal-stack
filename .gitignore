@@ -1,5 +1,7 @@
 .env
 .env.*
+!/configs/hermes/.env.example
+/configs/hermes/config.yaml
 *.key
 *.pem
 *.log

@@ -1,7 +1,12 @@
 {
   "schema_version": 1,
   "recorded_on": "2026-12-15",
-  "scope": "Public reference files. The operator's deployed model hashes and local changes have not been verified. See PROVENANCE.md.",
+  "updated_on": "2026-12-16",
+  "repository_url": "https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack",
+  "package_status": "reference-recipe",
+  "benchmark_snapshot": "877a1034422d49038613519da3fb589b79f30872",
+  "release_tag": null,
+  "scope": "Public reference files. The operator reported matching deployed ASR hashes. The LLM includes unverified local changes. See PROVENANCE.md.",
   "hardware_validated_on": null,
   "llm_runtime": {
     "version": "v0.8.4",
@@ -18,6 +23,26 @@
     "asr": "https://github.com/unslothai/llama.cpp",
     "video": "https://github.com/hao-ai-lab/FastVideo",
     "offline_tts": "https://github.com/QwenLM/Qwen3-TTS"
+  },
+  "reported_installation": {
+    "evidence_date": "2026-12-15",
+    "agents": {
+      "version": "0.21.7",
+      "revision": "71d34bad1045610252eda02ee79549436896e784",
+      "gateway_python": "CPython 3.14.7 free-threaded standalone",
+      "gateway_tts": "piper",
+      "delegation_max_concurrent_children": 10,
+      "engine_lanes": 6
+    },
+    "asr": {
+      "revision": "977c48a25ea5b0db649c018479fa5709a7863108",
+      "manual_patch_required": false,
+      "model_group": "asr",
+      "startup": "manual",
+      "gpu_idle_seconds": 120,
+      "cpu_idle_seconds": 300,
+      "example_autostart_deployed": false
+    }
   },
   "models": [
     {

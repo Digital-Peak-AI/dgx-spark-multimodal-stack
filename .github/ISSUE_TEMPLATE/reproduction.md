@@ -8,8 +8,8 @@ Please remove credentials, private paths, hostnames, customer data and private m
 
 ## Setup
 
-- Recipe commit or tag and date of run
-- Module, example and step
+- Recipe repository commit, optional release tag and date of run
+- Module, example and step, including whether you used the public connector or a custom wrapper
 - Hardware, OS, kernel, driver and CUDA versions
 - Runtime revisions, model sources, hashes and local changes
 - Startup order, active or paused services, lane count and available memory

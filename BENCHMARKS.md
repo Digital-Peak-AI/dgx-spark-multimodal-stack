@@ -4,6 +4,8 @@
 
 Digital Peak recorded these results on **one NVIDIA DGX Spark (GB10)**. The December 15, 2026 performance ledger combines a live text benchmark with production logs and queue timings. The measurements describe different runs. The original prompts, per-request traces, sample counts and failure counts were unavailable for independent analysis.
 
+**December 16 correction.** The operator clarified the language test's reasoning setting and temperature range, identified the ASR clip and updated the H3 scheduling notes. The [original December 15 ledger](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md) preserves the earlier account. The updates below describe existing runs. No benchmark was rerun.
+
 ## Test conditions
 
 | Setting | Live text benchmark |
@@ -11,9 +13,11 @@ Digital Peak recorded these results on **one NVIDIA DGX Spark (GB10)**. The Dece
 | Time | December 15, 2026, around 20:33 CST, as recorded |
 | Model | Qwen3.8-Flash-Next, EXL3 at 3.05 bits per weight |
 | Engine | veloGB10 v0.8.4, `--max-batch 6`, maximum sequence length 131,072 tokens |
-| Requests | `enable_thinking: false`, temperatures 0 and 0.8 across the tests |
+| Requests | Thinking enabled at medium effort per request. Sampling temperatures of 0 and 0.8 across the tests. |
 | Other services | Image server and speech recognition loaded but idle, no H3 render |
-| GPU | About 43 °C during the test. The operator observed slower runs during sustained heat around 85 °C and during renders. |
+| GPU | About 43–59 °C. The operator observed slower runs during sustained heat around 85 °C and during renders. |
+
+The [Hermes routing table](docs/HERMES-INTEGRATION.md#model-routing) describes which everyday requests disable thinking. The headline example also disables it. Neither describes the settings for this language benchmark.
 
 ## Text generation
 
@@ -28,14 +32,15 @@ Prefill processes the input before generation begins. The server can skip work w
 
 ### Single stream
 
-For interactive writing, use the two **400-token prose runs** as the reference. Repetitive sequences make speculative tokens easier to accept, which explains why counting gives a much higher rate.
+For interactive writing, use the two **400-token prose runs** as the reference. The historical ledger also records a repetitive counting exercise. Its speculative acceptance rate makes it unsuitable for estimating writing speed.
 
 | Workload | Tokens/s | Timing window |
 | --- | ---: | --- |
 | Original prose, 400 output tokens | **68.7 and 71.0** | Steady generation, two reported values |
 | About 6,100 input tokens → 112 output tokens | 56.2 | Steady generation |
 | Agent requests in production logs | 62.5–63.7 | Wall time including prompt processing |
-| Repetitive counting | 179–183 | Generation with full speculative acceptance, a synthetic ceiling |
+
+The production request rates include prompt processing. They provide no count of accepted outputs, retries or completed business workflows.
 
 ### Time to first token
 
@@ -69,7 +74,7 @@ These are the operator's estimates based on observed rates. The live prefill tes
 
 ## Image generation
 
-The resident `sd-server` used Qwen Image 2.1 with a Q8 diffusion transformer. Production sizes included 1328 × 1328 for square images and about 1664 × 936 before upscaling to 1080p. The log summary does not specify a resolution for every timed run.
+The resident `sd-server` used Qwen Image 2.1 with a Q8 diffusion transformer. Production sizes included 1328 × 1328 for square images and about 1664 × 936 before upscaling to 1080p. The resolution of the timed 40-step run is unknown.
 
 | Warm image stage | Elapsed |
 | --- | ---: |
@@ -95,7 +100,9 @@ The queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this wo
 | Best case | 832 × 480, 243 frames, 8 steps | ~50 min |
 | Overnight settings | 832 × 480, 243 frames, 8 steps | ~75–80 min |
 
-**Playback lasts about 10 seconds.** The operator budgeted roughly two large renders per boot after seeing allocator problems. See [video scheduling](RECIPE.md#schedule-h3-video) for the operating limits.
+**Playback lasts about 10 seconds.** The operator reports that the earlier repeated-render allocation problem is resolved on this build. Digital Peak currently schedules **roughly three large renders per week**. Maximum render capacity was not measured.
+
+Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O. The operator observed no thrashing in those runs. See [video scheduling](RECIPE.md#schedule-h3-video) for the service states and memory checks.
 
 | December 5 production log | Observation |
 | --- | ---: |
@@ -109,14 +116,17 @@ The December 5 log covers selected stages only. Full wall times come from the pr
 
 ## Speech recognition
 
-| Qwen3-ASR 1.7B path | Observed time |
-| --- | ---: |
-| GPU, `-ngl 99` | ~2.2 s per chunk, ~0.2× audio duration |
-| CPU fallback | ~7.2 s per chunk |
-| Reload after 120 s idle unload | ~3 s |
-| Hermes voice note, OGG → WAV → transcript | ~1.7 s end to end |
+The December 5 comparison used **the same 25-second recording** on warm GPU and CPU servers. Both used Qwen3-ASR 1.7B Q8_0 text weights and a BF16 projector. See [server and model provenance](docs/HERMES-INTEGRATION.md#server-and-models).
 
-The ledger omits the chunk lengths. The voice note was a separate test, so a direct comparison with the chunk timings would be misleading.
+| Date in 2026 | Path and state | Elapsed time |
+| --- | --- | ---: |
+| Dec 5 | Warm GPU, `-ngl 99 -t 4`, 25 s clip | ~2.2 s |
+| Dec 5 | Warm CPU fallback, `-ngl 0 -t 10`, same 25 s clip | ~7.2 s |
+| Dec 5 | CPU first request after 300 s idle unload | ~30 s |
+| Oct 31 | GPU reload after 120 s idle unload, observed through Hermes speech recognition | ~3 s |
+| Date unavailable | Separate Hermes voice note, OGG → WAV → transcript | ~1.7 s |
+
+The voice note's duration is unknown. Its timing is independent of the warm clip comparison and the later connector check with synthetic audio. None of these figures measures a complete voice interaction or establishes word accuracy.
 
 ## Speech synthesis
 
@@ -127,7 +137,7 @@ The ledger omits the chunk lengths. The voice note was a separate test, so a dir
 | Cold model load | ~3.1 s |
 | Live voice loop | ~10 s for the LLM turn plus ~2–4 s of synthesis per utterance |
 
-These figures apply to the live GGUF path. The ledger supplies no separate timings for the offline Python synthesizer or Piper.
+The real-time factor applies to the on-demand Qwen GGUF synthesizer. The live loop row covers only the reported LLM and synthesis stages. Google Meet transport and captions are external, and full meeting latency was not measured. **Piper is the default Hermes voice.** Neither Piper nor offline Python narration was timed separately.
 
 ## Historical context
 
