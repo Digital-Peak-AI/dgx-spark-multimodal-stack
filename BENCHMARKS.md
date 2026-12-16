@@ -1,6 +1,6 @@
 # DGX Spark benchmarks
 
-[Overview](README.md) · [Operating recipe](RECIPE.md) · [Sources and validation](PROVENANCE.md)
+[Overview](README.md) · [Memory and disk I/O](#memory-and-disk-io) · [Operating recipe](RECIPE.md) · [Sources and validation](PROVENANCE.md)
 
 Digital Peak recorded these results on **one NVIDIA DGX Spark (GB10)**. The December 15, 2026 performance ledger combines a live text benchmark with production logs and queue timings. The measurements describe different runs. The original prompts, per-request traces, sample counts and failure counts were unavailable for independent analysis.
 
@@ -102,7 +102,7 @@ The queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this wo
 
 **Playback lasts about 10 seconds.** The operator reports that the earlier repeated-render allocation problem is resolved on this build. Digital Peak currently schedules **roughly three large renders per week**. Maximum render capacity was not measured.
 
-Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O. The operator observed no thrashing in those runs. See [video scheduling](RECIPE.md#schedule-h3-video) for the service states and memory checks.
+Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O. The operator observed no thrashing in those runs. See [video scheduling](RECIPE.md#schedule-h3-video) for the service states and [historical render peaks](#model-loads-and-render-peaks) for observations from other dates.
 
 | December 5 production log | Observation |
 | --- | ---: |
@@ -138,6 +138,88 @@ The voice note's duration is unknown. Its timing is independent of the warm clip
 | Live voice loop | ~10 s for the LLM turn plus ~2–4 s of synthesis per utterance |
 
 The real-time factor applies to the on-demand Qwen GGUF synthesizer. The live loop row covers only the reported LLM and synthesis stages. Google Meet transport and captions are external, and full meeting latency was not measured. **Piper is the default Hermes voice.** Neither Piper nor offline Python narration was timed separately.
+
+## Memory and disk I/O
+
+On **December 15, 2026**, after about **3 days 10 hours of uptime**, the production Spark had **6.0 GiB available** in its 121.6 GiB shared memory pool. The operator identified limited memory headroom as the main constraint in steady operation. Average NVMe traffic was low over the full interval, which included bursts of activity during startup and video rendering.
+
+The tables separate a point-in-time memory snapshot, device totals since boot, a short idle sample and earlier render peaks. These observations describe one installation. They do not establish minimum hardware requirements or simultaneous peak performance. The tables retain the ledger's `G` notation where it did not specify GB or GiB.
+
+### Unified memory snapshot
+
+The GB10 CPU and GPU share DRAM. **Do not add these rows to estimate free memory.** GPU process allocations, host proportional set size (PSS), resident set size (RSS), `MemAvailable` and CUDA free memory can overlap. A process with a small host RSS can still hold a large GPU allocation.
+
+| Service or counter | Observed value | What it covers |
+| --- | ---: | --- |
+| Host `MemTotal` | **121.6 GiB** | Shared CPU and GPU memory |
+| Qwen3.8-Flash-Next via veloGB10, port 10994 | **76.0 G** GPU-side | EXL3 3.05 bpw weights, KV pool and buffers |
+| H3 queue daemon (`tk-rq`) | **6.3 G** GPU-side | Host PSS was 16.8 G. The two views overlap. |
+| Idle image server (`sd-server`), port 1234 | **1.7 G** GPU-side | Resident CUDA context. The page cache may supply model weights. |
+| Sleeping Qwen3-ASR, port 10995 | **0.2 G** GPU-side | After the 120 s idle unload |
+| Driver and context accounting gap | ~7–8 G | Estimated difference when reconciling GPU process allocations with reported CUDA free memory |
+| Host `MemAvailable` | **6.0 GiB** | Estimated host headroom at capture time |
+| Host `Cached` | 5.7 GiB | Page cache at capture time |
+| Swap used | **41.8 GiB of 100 GiB** | Post-render occupancy. The usual lower baseline was about 11 G. |
+
+The 6.0 GiB reading alone cannot establish that another large GPU allocation will fit. With 41.8 GiB swapped out and so little available memory, the operator explicitly ruled out using `swapoff` to clear swap.
+
+### Physical disk I/O
+
+The device counters cover **about 82 hours since boot**, including two video renders and recovery activity.
+
+| Device | Physical reads | Physical writes |
+| --- | ---: | ---: |
+| Internal NVMe `nvme0n1` (root filesystem and `/swap.img`) | **93.3 GB** | **114.5 GB** |
+| External T7 USB drive | 1.5 GB | ~0 GB |
+
+The NVMe averaged **1.1 GB/hour read** and **1.4 GB/hour written** over that interval. A separate **12-second idle sample** showed about 0–128 KB/s of swap-in and swap-out activity in `vmstat`, negligible changes in block-device counters and about 99% idle CPU. Neither window measures peak render bandwidth.
+
+### Logical swap traffic
+
+The host used a **100 GiB swap file with zswap enabled**. Swap occupancy describes how much space was in use at one instant. The following figures accumulate page traffic over time.
+
+| Counter or event | Cumulative logical volume |
+| --- | ---: |
+| Pages swapped out (`pswpout`) | ~942.6 G |
+| Pages swapped in (`pswpin`) | ~889.6 G |
+| Page data compressed through zswap | ~115 G |
+| Page data read back from zswap | ~57.6 G |
+
+The 115 G figure spans many compression events. It does not represent RAM held at once. Logical page traffic cannot establish physical SSD writes or wear. Summing `/proc/<pid>/io` reads can also count shared memory-mapped files and readahead more than once. Use the [device totals](#physical-disk-io) for physical I/O.
+
+### Model loads and render peaks
+
+| Workload or event | Separate field observation |
+| --- | --- |
+| Cold stack start | About 90 G of model weights read in a concentrated burst, including about 80 G for Flash-Next |
+| ASR wake | About 2.8 G reloaded in 2.2–3 s, largely from page cache. The [warm transcription timings](#speech-recognition) measure a different operation. |
+| FastH3 alongside resident Flash-Next | About 30 G of offloaded weights reread per forward pass, with eight passes in the recorded clip. This describes model streaming. Physical NVMe reads were not isolated for this clip. |
+| December 4 render | Swap peaked at 32 G and host `MemAvailable` reached zero |
+| December 7 overnight render | Swap peaked at 52 G and host `MemAvailable` reached zero |
+
+The operator reported no kernel out-of-memory kills during those two December renders. Both predate the 82-hour device-counter window. The [queue policy](RECIPE.md#schedule-h3-video) keeps the language and image services resident while speech recognition pauses.
+
+### Read-only reference commands
+
+These Linux commands show the counters on a reader's machine. Identify the device that holds the filesystem and swap before interpreting `/proc/diskstats`. Compare readings over a known interval to separate short bursts from totals since boot.
+
+```bash
+# GPU allocations and the shared host pool
+nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader
+grep -E '^(MemTotal|MemAvailable|Cached|SwapTotal|SwapFree):' /proc/meminfo
+
+# Short activity sample
+vmstat 1 12
+
+# Physical storage counters
+cat /proc/diskstats
+
+# Logical swap counters and zswap status
+grep -E '^(pswpin|pswpout|zswp)' /proc/vmstat
+cat /sys/module/zswap/parameters/enabled
+```
+
+The [source notes](PROVENANCE.md#where-the-numbers-come-from) identify the operator's December 15 memory and I/O ledger.
 
 ## Historical context
 

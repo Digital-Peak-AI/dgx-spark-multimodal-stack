@@ -6,6 +6,8 @@
 
 The [original December 15, 2026 performance ledger](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md) combines a live text run, service logs and production queue observations. The December 16 [benchmark tables](BENCHMARKS.md) incorporate the operator's corrected language-test conditions, speech timing details and video scheduling notes. The original commit is a historical snapshot. The [current module table](README.md#how-the-services-fit-together) describes what is available today.
 
+The [memory and disk I/O tables](BENCHMARKS.md#memory-and-disk-io) use Digital Peak's addendum to the December 15 production ledger (`DGX-SPARK-MEMORY-IO.md`). The addendum reports a memory snapshot, roughly 82 hours of device counters, a separate 12-second idle sample and earlier December 4 and 7 render observations. The values retain the operator's units. No new measurements were taken for this update.
+
 Digital Peak contributed the configuration, service coordination, scheduling practices and measurements. The original model helper and text/image client were written for this repository. The Hermes integration files come from the operator's sanitized v2 package. Private profile state, credentials, production job definitions, recordings, logs and internal review material are excluded.
 
 ## December 16, 2026 package update

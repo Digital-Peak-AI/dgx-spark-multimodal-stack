@@ -11,13 +11,15 @@ These Bash examples reconstruct the reported settings for a fresh test directory
 | Item | Digital Peak's December 15, 2026 configuration |
 | --- | --- |
 | System | NVIDIA DGX Spark, GB10 Grace Blackwell, 20 CPU cores, aarch64 |
-| Memory | 121 GB reported unified LPDDR5x |
+| Memory | 121.6 GiB unified LPDDR5x reported by `MemTotal` |
 | OS | Ubuntu 24.04.4 LTS, kernel `6.17.0-1021-nvidia`, 4 KiB pages |
 | GPU software | NVIDIA open driver 610.43.02, CUDA toolkit 13.3, architecture `sm_121` |
 | Storage | 916 GB NVMe and an external SSD for additional models |
-| Swap | 100 GB on the reference machine |
+| Swap | 100 GiB file on the internal NVMe, zswap enabled |
 
 CPU and GPU allocations share one pool. Check host availability and GPU allocations separately. Adding CUDA free memory to `MemAvailable` double counts capacity. Swap is a separate storage-backed resource. The recorded storage and swap sizes describe this installation.
+
+The [December 15 snapshot](BENCHMARKS.md#unified-memory-snapshot) showed 6.0 GiB available with 41.8 GiB of swap in use. At that level the operator ruled out clearing swap with `swapoff`. The available-memory reading alone cannot establish whether another model will fit.
 
 ```bash
 uname -mrv
@@ -215,7 +217,7 @@ For the reference-conditioned path, use a recording you have permission to use a
 
 The operator queued image-to-video jobs with FastVideo and FastH3-QAD-v2 NVFP4. The queue held one render session open alongside the resident LLM and image service. The public checkpoint files alone cannot recreate the composed checkpoint or queue.
 
-The earlier repeated-render allocation problem is reported resolved on this build. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing.
+The earlier repeated-render allocation problem is reported resolved on this build. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing. The [December 4 and 7 render records](BENCHMARKS.md#model-loads-and-render-peaks) show how peak memory pressure varied across runs.
 
 | Setting | Recorded value |
 | --- | --- |
@@ -233,6 +235,8 @@ The earlier repeated-render allocation problem is reported resolved on this buil
 5. ASR availability after a failed render remains unconfirmed. The queue's failure and restoration logic is outside this package.
 
 ## Check service state and recover
+
+The [read-only counter commands](BENCHMARKS.md#read-only-reference-commands) cover GPU allocations, host memory, swap, zswap and physical disk I/O. Use device counters for storage totals. Per-process reads can count shared data multiple times.
 
 ```bash
 grep -E 'MemAvailable|SwapTotal|SwapFree' /proc/meminfo

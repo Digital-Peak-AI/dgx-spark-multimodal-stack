@@ -25,7 +25,7 @@ Three prose requests together delivered 57.4 tokens/s versus about 50 tokens/s f
 
 ## How the services fit together
 
-The services share about 121 GB of unified memory. Hermes v0.21.7 routes chat, jobs, delegation, judging and compression to **one model with six serving lanes**. The 131,072-token maximum is a configuration setting. The longest measured prefill was 6,096 tokens.
+The services share **121.6 GiB of unified memory** on the reference machine. Hermes v0.21.7 routes chat, jobs, delegation, judging and compression to **one model with six serving lanes**. The 131,072-token maximum is a configuration setting. The longest measured prefill was 6,096 tokens.
 
 | Capability | Operating behavior | What the repository includes |
 | --- | --- | --- |
@@ -42,6 +42,12 @@ The recorded startup order is image server → language engine → FastH3 and it
 - **Scheduling.** Hermes has 77 defined jobs and a design target of 200. Its limit of ten delegated conversations is separate from the six engine lanes. These settings do not measure successful completions.
 - **Video.** The operator reports the earlier allocation issue is resolved. Roughly three large renders per week is a scheduling choice. Some overnight configurations used 30–40 GB of swap with about 20 MB/s of streaming I/O.
 - **Voice.** The Meet workflow uses external Google Meet transport and captions alongside local inference. Piper and offline narration were not timed separately.
+
+### Memory and disk I/O
+
+The December 15 production snapshot showed **6.0 GiB of available memory** and **41.8 GiB of swap in use** after rendering. Over about 82 hours since boot, including two renders and recovery, the internal NVMe recorded **93.3 GB of reads** and **114.5 GB of writes**.
+
+The operator identified shared memory headroom as the main steady-state constraint. The [memory and I/O tables](BENCHMARKS.md#memory-and-disk-io) break down each service's footprint, physical disk traffic, logical swap activity and earlier render peaks.
 
 ## Try it
 
