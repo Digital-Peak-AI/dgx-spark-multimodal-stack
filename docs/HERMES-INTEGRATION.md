@@ -31,12 +31,12 @@ The YAML maps to `config.yaml` in the profile. The environment template maps to 
 
 ## Model routing
 
-The endpoint is `http://127.0.0.1:10994/v1`. The `custom` provider calls Qwen3.8-Flash-Next EXL3 at 3.05 bits per weight through veloGB10 v0.8.4. The engine starts with `--thinking on --reasoning-effort medium`.
+The endpoint is `http://127.0.0.1:10994/v1`. The `custom` provider calls Qwen3.8-Flash-Next EXL3 at 3.05 bits per weight through veloGB10 v0.8.4. The engine starts with `--thinking on --reasoning-effort medium`. See the [current engine and video profile](VELO-H3.md) for the model pack, launchers and boot sequence.
 
 | Route | Settings and reported behavior |
 | --- | --- |
 | Main chat | No per-request override on the observed route. Chat inherits thinking on at medium effort. |
-| Fallback | The same local model and endpoint. An engine outage affects both routes. |
+| Fallback | Shares the main local model and endpoint. |
 | Compression | `context.engine: compressor` and `auxiliary.compression`. Thinking off via `chat_template_kwargs.enable_thinking: false` and `reasoning_effort: none`. Temperature 0.3, output limit 4,096 tokens, threshold 0.7 and target ratio 0.4. |
 | Scheduled jobs | Stored per job with `--model Qwen3.8-Flash-Next --provider custom --reasoning-effort none`. |
 | Delegation | Explicit local model and provider with `reasoning_effort: 0`, a 600 s child timeout and maximum spawn depth of one. |
@@ -56,12 +56,12 @@ The scheduler runs inside the gateway. Its local `cron/jobs.json` contains priva
 
 | State | Observed production setup | Public example |
 | --- | --- | --- |
-| After boot | Image server → LLM → FastH3 and queue. ASR was started manually on the observed boot. | The supplied scripts install no boot unit. |
+| After boot | Image server → LLM → FastH3 and queue. ASR was started manually on the observed boot. | The [optional units](VELO-H3.md#6-optional-user-services) leave ASR under separate control. |
 | First speech request | The production wrapper expects ASR already running on port 10995. | The wrapper checks readiness, takes a startup lock if needed, rechecks and attempts GPU startup followed by CPU fallback. |
 | Idle | The GPU model unloads after 120 s. | The GPU launcher uses the same timeout. The CPU launcher uses 300 s. |
 | H3 render | ASR pauses while the image server and LLM stay loaded. | The wrapper has no queue integration. A new voice request could start ASR during a render. |
 
-The production wrapper has **no autostart**. The new startup logic has not been deployed there. The examples require separate coordination with any video queue. The operator's recovery behavior after a failed render is unconfirmed.
+The production wrapper has **no autostart**. The new startup logic has not been deployed there. The examples require separate coordination with any video queue.
 
 ### Server and models
 

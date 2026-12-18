@@ -46,6 +46,6 @@ root disk free: 87G
 
 These values describe the reference machine during that run. The example used the existing language engine and left the production scheduler and job file unchanged. It does not demonstrate continuous scheduling or a clean installation.
 
-## Failure behavior
+## Checking scheduled output
 
-The model shares serving lanes with chat and other agent work. During a December 12 engine outage the operator recorded seven failed scheduled runs with connection errors. The scheduler retained the incident records and continued. Engine recovery did not recreate the missed outputs. Those results required separate handling.
+The model shares serving lanes with chat and other agent work. Check the scheduler's completion counters and verify the expected output before rerunning a job. A healthy endpoint alone cannot confirm that earlier work completed.

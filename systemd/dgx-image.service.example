@@ -1,0 +1,18 @@
+[Unit]
+Description=Qwen Image on loopback
+
+[Service]
+Type=exec
+WorkingDirectory=%h/dgx-spark-multimodal-stack
+ExecStart=%h/dgx-spark-multimodal-stack/runtime/sd/build/bin/sd-server \
+    --diffusion-model models/image/qwen-image-2.1-Q8_0.gguf \
+    --vae models/image/vae/qwen_image_2.1_vae_bf16.safetensors \
+    --llm models/image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf \
+    --diffusion-fa --mmap --cfg-scale 4.0 --listen-ip 127.0.0.1 --listen-port 1234
+ExecStartPost=/usr/bin/curl -fsS --max-time 5 --retry 90 --retry-delay 2 --retry-all-errors http://127.0.0.1:1234/v1/models
+TimeoutStartSec=6min
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

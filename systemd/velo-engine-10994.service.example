@@ -1,0 +1,21 @@
+[Unit]
+Description=veloGB10 Flash-Next on loopback
+Wants=dgx-image.service
+After=dgx-image.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h/dgx-spark-multimodal-stack
+ExecStartPre=/usr/bin/curl -fsS --max-time 5 http://127.0.0.1:1234/v1/models
+# Uncomment only to reproduce the observed watchdog override.
+# Environment=VELO_WATCHDOG_GB=0
+ExecStart=/bin/bash scripts/velo-run.sh
+ExecStartPost=/usr/bin/curl -fsS --max-time 5 --retry 150 --retry-delay 2 --retry-all-errors http://127.0.0.1:10994/health
+TimeoutStartSec=10min
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

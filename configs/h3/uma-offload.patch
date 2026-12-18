@@ -1,0 +1,13 @@
+diff --git a/fastvideo/fastvideo_args.py b/fastvideo/fastvideo_args.py
+--- a/fastvideo/fastvideo_args.py
++++ b/fastvideo/fastvideo_args.py
+@@ -1207,3 +1207,9 @@
++        # Opt in only for a GB10 with swap and pageable offload buffers.
++        import os
++        if os.environ.get("FASTVIDEO_UNIFIED_MEMORY_CAN_SWAP") == "1":
++            logger.info("Keeping the configured offload policy on unified memory")
++            return False
++
+         enabled_flags = [flag for flag in UNIFIED_MEMORY_OFFLOAD_FLAGS if getattr(self, flag)]
+         if enabled_flags:
+             try:

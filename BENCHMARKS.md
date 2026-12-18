@@ -93,14 +93,14 @@ Sampling accounted for nearly all of the warm image time. The separate cold-star
 
 ## H3 video
 
-The queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this workload the LLM and image services stayed resident and ASR paused.
+The queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this workload the LLM and image services stayed resident and ASR paused. The [December 18 Omni configuration](docs/VELO-H3.md) uses a different checkpoint and precomputed AdaLN table. Its render time has not been benchmarked here.
 
 | Production queue profile | Output | Wall time per clip |
 | --- | --- | ---: |
 | Best case | 832 × 480, 243 frames, 8 steps | ~50 min |
 | Overnight settings | 832 × 480, 243 frames, 8 steps | ~75–80 min |
 
-**Playback lasts about 10 seconds.** The operator reports that the earlier repeated-render allocation problem is resolved on this build. Digital Peak currently schedules **roughly three large renders per week**. Maximum render capacity was not measured.
+**Playback lasts about 10 seconds.** Digital Peak currently schedules **roughly three large renders per week**. Maximum render capacity was not measured.
 
 Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O. The operator observed no thrashing in those runs. See [video scheduling](RECIPE.md#schedule-h3-video) for the service states and [historical render peaks](#model-loads-and-render-peaks) for observations from other dates.
 
@@ -165,7 +165,7 @@ The 6.0 GiB reading alone cannot establish that another large GPU allocation wil
 
 ### Physical disk I/O
 
-The device counters cover **about 82 hours since boot**, including two video renders and recovery activity.
+The device counters cover **about 82 hours since boot**, including two video renders.
 
 | Device | Physical reads | Physical writes |
 | --- | ---: | ---: |
@@ -197,7 +197,7 @@ The 115 G figure spans many compression events. It does not represent RAM held a
 | December 4 render | Swap peaked at 32 G and host `MemAvailable` reached zero |
 | December 7 overnight render | Swap peaked at 52 G and host `MemAvailable` reached zero |
 
-The operator reported no kernel out-of-memory kills during those two December renders. Both predate the 82-hour device-counter window. The [queue policy](RECIPE.md#schedule-h3-video) keeps the language and image services resident while speech recognition pauses.
+Both renders predate the 82-hour device-counter window. The [queue policy](RECIPE.md#schedule-h3-video) keeps the language and image services resident while speech recognition pauses.
 
 ### Read-only reference commands
 

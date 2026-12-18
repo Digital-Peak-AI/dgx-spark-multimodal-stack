@@ -4,7 +4,7 @@
 
 The core consists of a resident image server, a single language model and Hermes. Start with the two servers and a direct request to each. Add speech or schedule video only after you have a working baseline.
 
-These Bash examples reconstruct the reported settings for a fresh test directory. The [known differences](PROVENANCE.md#what-remains-unverified) include local changes to the LLM files and missing production launchers. No clean-machine run has confirmed that the public weights and example commands reproduce the operator's setup.
+For the current [veloGB10 and FastH3 Omni setup](docs/VELO-H3.md), use the `llm-velo` and `h3-omni` groups. The Bash examples below cover the core services and optional speech paths. Review the [verification scope](PROVENANCE.md#december-18-2026-shared-profile) before building on a new machine.
 
 ## Check the host
 
@@ -44,21 +44,23 @@ cd dgx-spark-multimodal-stack
 | Group | Reference files | Approximate disk space |
 | --- | --- | ---: |
 | `image` | Qwen Image 2.1 Q8_0, matching BF16 VAE, Qwen3-VL-8B UD-Q4_K_XL | 13.47 GB |
-| `llm` | Qwen3.8-Flash-Next EXL3, `3.05bpw_h5_ng5` | 85.14 GB |
+| `llm-velo` | Flash-Next 3.05 bpw EXL3 with the matching serving config and index | 86.07 GB |
+| `h3-omni` | FastH3 Omni NVFP4 QAD Ref2VA with fast decoder | 67.52 GB |
+| `llm` | Earlier Qwen3.8-Flash-Next EXL3, `3.05bpw_h5_ng5` | 85.14 GB |
 | `asr` | Qwen3-ASR 1.7B Q8_0 and BF16 projector | 2.81 GB |
 | `tts` | Qwen3-TTS 12Hz 1.7B Base Q8_0 and Q8_0 projector | 2.29 GB |
-| `h3` | Public FastH3-QAD-v2 checkpoint files | 63.25 GB |
+| `h3` | Earlier FastH3-QAD-v2 checkpoint files | 63.25 GB |
 
-The core downloads total about **98.60 GB**. This is disk space, separate from runtime memory. For the two core groups, inspect the plan, then opt in to each download.
+The image and `llm-velo` downloads total about **99.54 GB** on disk. Add `h3-omni` for a total of about **167 GB**. The older `llm` and `h3` groups remain available separately. Preview the core groups before downloading.
 
 ```bash
 python3 models.py image
-python3 models.py llm
+python3 models.py llm-velo
 ```
 
 ```bash
 python3 models.py image --fetch
-python3 models.py llm --fetch
+python3 models.py llm-velo --fetch
 ```
 
 The helper uses `wget -c` and stores incomplete transfers as `.part` files. It checks byte counts and SHA-256 before renaming each file. A rerun checks existing files and resumes missing downloads. If a checksum fails, inspect and set aside the affected file before retrying. Use `--verify` to check an existing directory offline. Use `--root /path/to/storage` to place group directories elsewhere and update the paths in the commands below.
@@ -101,18 +103,18 @@ Use the [GB10 v0.8.4 release](https://github.com/sf-stav/veloGB10/releases/tag/v
 )
 ```
 
-Keep each version in its own directory so you can switch back to an earlier binary while preserving the matching model copy. The operator used a vLLM-compatible `config.json` and regenerated some model files. The transformations are unavailable. Preserve the original download for comparison and record any local edits separately.
+Keep each runtime and its matching model copy together. The public `llm-velo` group includes the same `config.json` and regenerated `model.safetensors.index.json` as the reference installation. The launcher checks both hashes and the executable before serving.
 
 ## Start the core
 
-The December 15 boot record places the image server first, then the language engine, FastH3 and the render queue. The Hermes gateway runs as a separate user service. The production boot sequence does **not** start ASR.
+Start the image server first, followed by the language engine and one FastH3 queue. The Hermes gateway runs independently. The [optional systemd units](docs/VELO-H3.md#6-optional-user-services) implement this order. Start ASR separately if needed.
 
 | Service | Usual state | During an H3 render |
 | --- | --- | --- |
 | Image, port 1234 | Loads first and stays resident | Remains loaded |
 | Language engine, port 10994 | Resident, six serving lanes | Remains loaded |
-| FastH3, port 8790 | Starts after the LLM and takes queued work | Renders the scheduled clip |
-| Qwen3-ASR, port 10995 | Manually started on the observed boot. GPU model unloads after 120 s idle. | Service pauses. Automatic restoration after a failed job is unverified. |
+| FastH3 Omni, local queue | Starts after the LLM. Leave the alternative HTTP server on port 8790 off. | Renders one clip at a time |
+| Qwen3-ASR, port 10995 | Manually started on the observed boot. GPU model unloads after 120 s idle. | Coordinate ASR separately. The example queue does not control it. |
 | Speech synthesis | Hermes uses Piper. Separate Qwen3-TTS on port 10996 starts on demand. | No concurrent speech-generation measurement is available. |
 
 ### 1. Load the image service first
@@ -139,16 +141,10 @@ curl -fsS http://127.0.0.1:1234/v1/models
 The example binds to loopback, sets six serving lanes and uses a lazy KV cache. The sequence length is a configured ceiling. The [measured prefill runs](BENCHMARKS.md#prompt-processing) used much shorter prompts.
 
 ```bash
-runtime/velo-0.8.4/velogb10/gb10_inference \
-  --server --host 127.0.0.1 --port 10994 --model-dir models/llm \
-  --max-batch 6 --max-seq-len 131072 \
-  --kv-pool lazy --kv-pool-gb 7 --prefix-ckpt-mem-gb 0 \
-  --thinking on --reasoning-effort medium \
-  --prefix-cache on --copy-span-lanes on \
-  --kv-spill auto --ple-ram ssd --vision-embed-cache-mb 0
+bash scripts/velo-run.sh
 ```
 
-The example keeps the runtime's default memory watchdog. The operator reported `--mem-watchdog-gb 0` and `--fit-floor-gb 5`. We could not confirm the second option in the tagged source or published executable, so the example omits both overrides. The [corrected language benchmark](BENCHMARKS.md#test-conditions) used medium reasoning. The headline client below sends `enable_thinking: false` for its own request.
+The [launcher](scripts/velo-run.sh) passes `--fit-floor-gb 5` and keeps a 5 GB host watchdog. The [settings guide](docs/VELO-H3.md#velogb10-memory-and-routing-settings) explains the observed watchdog override, KV spill, SSD-backed embeddings and dense weight residency. The [corrected language benchmark](BENCHMARKS.md#test-conditions) used medium reasoning. The headline client below sends `enable_thinking: false` for its own request.
 
 ### 3. Check the output
 
@@ -177,7 +173,7 @@ The [integration guide](docs/HERMES-INTEGRATION.md) describes Hermes v0.21.7 at 
 | Compression | `enable_thinking: false`, `reasoning_effort: none`, temperature 0.3, threshold 0.7, target 0.4 |
 | Stale timeout | 1,800 s to accommodate loading |
 
-All of these routes depend on the same endpoint. During an outage the fallback is also unavailable. The scheduler recorded 77 job definitions. Its design target of 200 jobs gives no measure of simultaneous requests or successful completions.
+All of these routes depend on the same endpoint. The scheduler recorded 77 job definitions. Its design target of 200 jobs gives no measure of simultaneous requests or successful completions.
 
 
 ## Add speech recognition
@@ -215,9 +211,11 @@ For the reference-conditioned path, use a recording you have permission to use a
 
 ## Schedule H3 video
 
-The operator queued image-to-video jobs with FastVideo and FastH3-QAD-v2 NVFP4. The queue held one render session open alongside the resident LLM and image service. The public checkpoint files alone cannot recreate the composed checkpoint or queue.
+Use the [current FastH3 Omni guide](docs/VELO-H3.md) for the pinned checkpoint, FastVideo setup, queue worker, one AdaLN table, [sample YAML](configs/h3/ref2va.yaml) and boot order. Keep the language and image services resident. Coordinate ASR separately.
 
-The earlier repeated-render allocation problem is reported resolved on this build. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing. The [December 4 and 7 render records](BENCHMARKS.md#model-loads-and-render-peaks) show how peak memory pressure varied across runs.
+### Earlier FastH3-QAD-v2 runs
+
+The [published queue timings](BENCHMARKS.md#h3-video) used the following earlier configuration. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing. The [December 4 and 7 render records](BENCHMARKS.md#model-loads-and-render-peaks) show how peak memory pressure varied across runs.
 
 | Setting | Recorded value |
 | --- | --- |
@@ -231,27 +229,25 @@ The earlier repeated-render allocation problem is reported resolved on this buil
 1. Queue a clean original reference image for each segment. The operator ran the longest segment first and avoided conditioning on the previous segment's last frame.
 2. Inspect host availability, swap and GPU process allocations with the commands below. The operator used a 1 GB available-memory floor alongside a separate check of resident GPU allocations. The complete admission calculation is unavailable. Crossing that floor alone does not establish that a render will fit.
 3. Keep the image and language servers resident. Pause ASR during the render window and defer the job if its working set will not fit. The example ASR wrapper is unaware of the video queue and could start ASR if a voice request arrives.
-4. With a complete checkpoint and job configuration, the reported entry point was `fastvideo generate --config "$JOB_YAML"`. Record the input, seed, profile, actual wall time and output duration. The [queue timings](BENCHMARKS.md#h3-video) give a planning range.
-5. ASR availability after a failed render remains unconfirmed. The queue's failure and restoration logic is outside this package.
+4. The earlier single-job entry point was `fastvideo generate --config "$JOB_YAML"`. Use the [persistent worker](docs/VELO-H3.md#5-submit-a-reference-video) with Omni. Record the input, seed, profile, actual wall time and playback duration.
 
-## Check service state and recover
+## Check service state
 
 The [read-only counter commands](BENCHMARKS.md#read-only-reference-commands) cover GPU allocations, host memory, swap, zswap and physical disk I/O. Use device counters for storage totals. Per-process reads can count shared data multiple times.
 
 ```bash
 grep -E 'MemAvailable|SwapTotal|SwapFree' /proc/meminfo
 nvidia-smi --query-compute-apps=pid,used_memory --format=csv
-journalctl -k -b --no-pager | grep -Ei 'Xid|out of memory|No memory available'
+cat /proc/pressure/memory
 ```
 
 | Symptom | Check or action |
 | --- | --- |
 | Service answers a probe but the example fails | Check the actual model ID, loaded files, service logs and response status. Repeat the smallest failing request. |
 | Generation slows down | Check cache state, competing renders, active streams and thermal pacing before changing lane count. |
-| Engine exits with code 70 or the kernel logs Xid 31 | Record the fault and allocation state. Pause new work. Check whether the supervisor restored service and run a real request before reopening the queue. |
 | GPU context creation fails | Check image-first startup and available memory. The CPU speech build avoids allocating a new CUDA context. |
 | Weights appear missing after restart | Check external mounts and file integrity before starting another download. |
 
-The user-level boot service controls the LLM unit on the reference machine. The operator reported a 30-second retry interval and an incident on December 13 when recovery took several minutes. In-flight requests were lost. The foreground examples above install no background services and make no changes to host policy, swap or boot settings.
+The foreground commands leave boot settings, swap and host policy unchanged. The [example user units](docs/VELO-H3.md#6-optional-user-services) add ordered startup and health checks.
 
 A [reproduction report](.github/ISSUE_TEMPLATE/reproduction.md) can capture the startup order, active services, timing, errors and manual interventions for an observed issue.

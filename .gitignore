@@ -11,6 +11,10 @@ __pycache__/
 *.part
 *.gguf
 *.safetensors
+*.pt
+*.pth
+/inputs/
+/queue/
 *.tar.gz
 /models/
 /outputs/
