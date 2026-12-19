@@ -6,9 +6,17 @@
 
 The [original December 15, 2026 performance ledger](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md) combines a live text run, service logs and production queue observations. The December 16 [benchmark tables](BENCHMARKS.md) incorporate the operator's corrected language-test conditions, speech timing details and video scheduling notes. The original commit is a historical snapshot. The [current module table](README.md#how-the-services-fit-together) describes what is available today.
 
-The [memory and disk I/O tables](BENCHMARKS.md#memory-and-disk-io) use Digital Peak's addendum to the December 15 production ledger (`DGX-SPARK-MEMORY-IO.md`). The addendum reports a memory snapshot, roughly 82 hours of device counters, a separate 12-second idle sample and earlier December 4 and 7 render observations. The values retain the operator's units. No new measurements were taken for this update.
+The [December 15 memory and disk I/O tables](BENCHMARKS.md#memory-and-disk-io) use Digital Peak's addendum to the production ledger (`DGX-SPARK-MEMORY-IO.md`). The addendum reports a memory snapshot, roughly 82 hours of device counters, a separate 12-second idle sample and earlier December 4 and 7 render observations. The values retain the operator's units.
 
 Digital Peak contributed the configuration, service coordination, scheduling practices and measurements. The original model helper and text/image client were written for this repository. The Hermes integration files come from the operator's sanitized v2 package. Private profile state, credentials, production job definitions, recordings, logs and internal review material are excluded.
+
+## December 19, 2026 production measurements
+
+The [Omni and Flash-Next results](BENCHMARKS.md#fasth3-omni-with-velogb10) come from existing production traffic on one Spark. The worker journal supplied elapsed seconds for four completed jobs. Their sampling settings matched. Two output files were available for frame-count and duration checks with `ffprobe`. No media quality comparison was performed.
+
+The observation window ran from the first worker's warm-ready signal through the fourth completion. Each request counts once, by the second its veloGB10 completion was logged. Render windows include the first job settings line through the completion second. Three requests during a worker transition were excluded. Requests spanning a boundary can include time on both sides. Medians and inclusive 10th percentiles use individual logged wall rates pooled across requests. They give each request equal weight.
+
+The [memory samples](BENCHMARKS.md#memory-during-an-omni-render) use Linux `MemAvailable`, swap counters, process `smaps`, systemd service peaks and veloGB10 metrics. For the fraction of time stalled, divide the change in `total` on the `full` line of `/proc/pressure/memory` by elapsed microseconds. Each percentage covers only its sampling interval.
 
 ## December 18, 2026 shared profile
 
@@ -79,6 +87,6 @@ An isolated profile still shared the operator's machine and running services. It
 - **Core** — A fresh deployment of the public model pack, all deployed weight hashes, exact image server revision and the example units on a second system.
 - **Hermes and ASR** — Clean installation and gateway setup, cold ASR autostart, simultaneous first-request locking, automatic CPU fallback startup and real voice-note accuracy. Earlier warm CPU timings are separate from the new startup behavior.
 - **Speech synthesis and meetings** — The precise Qwen3-TTS serving build, offline environment, shareable voice references and custom meeting adapter.
-- **Video** — End-to-end rendering with the packaged queue and freshly downloaded assets, GPU numerical equivalence, total peak RAM savings, output quality and concurrent language throughput with Omni.
+- **Video** — End-to-end rendering with the packaged queue and freshly downloaded assets, GPU numerical equivalence, total peak RAM savings, output quality and controlled comparisons of concurrent language throughput with Omni.
 
 [Report a test](.github/ISSUE_TEMPLATE/reproduction.md) with the recipe commit, component revisions, machine details and actual outcome. Keep any output-quality review separate from process completion.

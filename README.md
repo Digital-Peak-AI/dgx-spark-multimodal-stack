@@ -4,7 +4,9 @@ Digital Peak runs agents, image generation, scheduled H3 video and local speech 
 
 **[Read the recipe](RECIPE.md)** · **[veloGB10 + FastH3 Omni setup](docs/VELO-H3.md)** · **[Explore the benchmark tables](BENCHMARKS.md)** · [Hermes integration](docs/HERMES-INTEGRATION.md) · [Model manifest](components.json) · [Sources and validation](PROVENANCE.md)
 
-**December 18, 2026 update** · [Run six veloGB10 lanes with Q8 KV cache alongside H3](docs/VELO-H3.md) with the matching Flash-Next pack, pinned FastVideo source, a local AdaLN table builder, a sample image-and-audio job and optional systemd units. The table reduces the estimated transformer payload by 25.28 GB. [See what that estimate covers](docs/VELO-H3.md#what-the-table-saves). The complete public setup still needs a clean-machine test.
+**December 19, 2026 results** · [Four FastH3 Omni renders shared one Spark with Flash-Next](BENCHMARKS.md#fasth3-omni-with-velogb10). Repeat renders took **15m 00s and 17m 16s**. About one in three language requests finished below 10 tokens/s during rendering, compared with one in eighteen outside renders.
+
+**December 18, 2026 setup** · [Run six veloGB10 lanes with Q8 KV cache alongside H3](docs/VELO-H3.md) with the matching Flash-Next pack, pinned FastVideo source, a local AdaLN table builder, a sample image-and-audio job and optional systemd units. The table reduces the estimated transformer payload by 25.28 GB. [See what that estimate covers](docs/VELO-H3.md#what-the-table-saves). The complete public setup still needs a clean-machine test.
 
 ## What one Spark delivered
 
@@ -13,9 +15,11 @@ Digital Peak runs agents, image generation, scheduled H3 video and local speech 
 | [Prompt processing](BENCHMARKS.md#prompt-processing) · 1,536 and 6,096 tokens | 1,209 and 1,415 tokens/s |
 | [Original prose](BENCHMARKS.md#single-stream) · 400 tokens, one stream | **68.7 and 71.0 tokens/s** |
 | [Three concurrent streams](BENCHMARKS.md#concurrency) · aggregate including startup wait | 57.4 tokens/s (~1.15× single stream) |
+| [Production language requests](BENCHMARKS.md#fasth3-omni-with-velogb10) · median wall rate per request | **81.5 tokens/s** outside renders (693 requests), **31.0** during renders (91) |
 | [Warm image](BENCHMARKS.md#image-generation) · Qwen Image 2.1, 40 steps, resolution unrecorded | ~130 s (~2.2 min) |
 | [Heavier image run](BENCHMARKS.md#image-generation) · reference-conditioned or larger generation | 394.8 s (~6.6 min) |
-| [Earlier H3 video, QAD-v2](BENCHMARKS.md#h3-video) · 832 × 480, 243 frames, ~10 s of playback | ~50 min best case, ~75–80 min overnight |
+| [FastH3 Omni](BENCHMARKS.md#fasth3-omni-with-velogb10) · 480 × 832, 271 requested frames, 8 steps | 32m 11s and 33m 16s on first use, 15m 00s and 17m 16s on repeat |
+| [Earlier H3 video, QAD-v2](BENCHMARKS.md#earlier-fasth3-qad-v2) · 832 × 480, 243 frames, ~10 s of playback | ~50 min best case, ~75–80 min overnight |
 | [Transcription](BENCHMARKS.md#speech-recognition) · same 25-second clip, warm Qwen3-ASR 1.7B | ~2.2 s on GPU, ~7.2 s on CPU |
 | [Live speech synthesis](BENCHMARKS.md#speech-synthesis) · Qwen3-TTS 1.7B GGUF | ~0.4 real-time factor (~2.5× playback speed), 24 kHz mono |
 
@@ -47,6 +51,8 @@ The recorded startup order is image server → language engine → FastH3 and it
 ### Memory and disk I/O
 
 The December 15 production snapshot showed **6.0 GiB of available memory** and **41.8 GiB of swap in use** after rendering. Over about 82 hours since boot, including two renders, the internal NVMe recorded **93.3 GB of reads** and **114.5 GB of writes**.
+
+During [one December 19 Omni render](BENCHMARKS.md#memory-during-an-omni-render), Linux reported **12.1 GiB available** while memory stalls occupied **42% of a 15-second sample**. Check memory pressure alongside available RAM when scheduling interactive work.
 
 The operator identified shared memory headroom as the main steady-state constraint. The [memory and I/O tables](BENCHMARKS.md#memory-and-disk-io) break down each service's footprint, physical disk traffic, logical swap activity and earlier render peaks.
 

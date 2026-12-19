@@ -211,11 +211,11 @@ For the reference-conditioned path, use a recording you have permission to use a
 
 ## Schedule H3 video
 
-Use the [current FastH3 Omni guide](docs/VELO-H3.md) for the pinned checkpoint, FastVideo setup, queue worker, one AdaLN table, [sample YAML](configs/h3/ref2va.yaml) and boot order. Keep the language and image services resident. Coordinate ASR separately.
+Use the [current FastH3 Omni guide](docs/VELO-H3.md) for the pinned checkpoint, FastVideo setup, queue worker, one AdaLN table, [sample YAML](configs/h3/ref2va.yaml) and boot order. Keep the language and image services resident. Coordinate ASR separately. Check [language request speeds during four Omni renders](BENCHMARKS.md#fasth3-omni-with-velogb10) when choosing a video window.
 
 ### Earlier FastH3-QAD-v2 runs
 
-The [published queue timings](BENCHMARKS.md#h3-video) used the following earlier configuration. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing. The [December 4 and 7 render records](BENCHMARKS.md#model-loads-and-render-peaks) show how peak memory pressure varied across runs.
+The [QAD-v2 queue timings](BENCHMARKS.md#earlier-fasth3-qad-v2) used the following earlier configuration. Digital Peak budgets **roughly three large renders per week**. This schedule provides no upper bound on hardware capacity. Some overnight configurations used about 30–40 GB of swap with roughly 20 MB/s of streaming I/O and no reported thrashing. The [December 4 and 7 render records](BENCHMARKS.md#model-loads-and-render-peaks) show how peak memory pressure varied across runs.
 
 | Setting | Recorded value |
 | --- | --- |

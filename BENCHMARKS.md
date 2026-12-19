@@ -1,10 +1,10 @@
 # DGX Spark benchmarks
 
-[Overview](README.md) · [Memory and disk I/O](#memory-and-disk-io) · [Operating recipe](RECIPE.md) · [Sources and validation](PROVENANCE.md)
+[Overview](README.md) · [Omni and Flash-Next together](#fasth3-omni-with-velogb10) · [Memory and disk I/O](#memory-and-disk-io) · [Operating recipe](RECIPE.md) · [Sources and validation](PROVENANCE.md)
 
-Digital Peak recorded these results on **one NVIDIA DGX Spark (GB10)**. The December 15, 2026 performance ledger combines a live text benchmark with production logs and queue timings. The measurements describe different runs. The original prompts, per-request traces, sample counts and failure counts were unavailable for independent analysis.
+Digital Peak recorded these results on **one NVIDIA DGX Spark (GB10)**. The [December 19, 2026 measurements](#fasth3-omni-with-velogb10) pair four completed FastH3 Omni renders with 784 language requests. The December 15 ledger combines a separate live text benchmark with production logs and queue timings. Its original prompts, per-request traces, sample counts and failure counts were unavailable for independent analysis.
 
-**December 16 correction.** The operator clarified the language test's reasoning setting and temperature range, identified the ASR clip and updated the H3 scheduling notes. The [original December 15 ledger](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md) preserves the earlier account. The updates below describe existing runs. No benchmark was rerun.
+**December 16 correction.** The operator clarified the language test's reasoning setting and temperature range, identified the ASR clip and updated the H3 scheduling notes. The [original December 15 ledger](https://github.com/Digital-Peak-AI/dgx-spark-multimodal-stack/blob/877a1034422d49038613519da3fb589b79f30872/BENCHMARKS.md) preserves the earlier account. The correction used existing runs.
 
 ## Test conditions
 
@@ -93,7 +93,33 @@ Sampling accounted for nearly all of the warm image time. The separate cold-star
 
 ## H3 video
 
-The queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this workload the LLM and image services stayed resident and ASR paused. The [December 18 Omni configuration](docs/VELO-H3.md) uses a different checkpoint and precomputed AdaLN table. Its render time has not been benchmarked here.
+### FastH3 Omni with veloGB10
+
+On December 19, 2026, the first render on each worker took **32–33 minutes**. Two repeat renders took **15m 00s and 17m 16s**. Flash-Next completed requests during all four runs, with substantial variation in response speed.
+
+All four production jobs ran FastH3 Omni NVFP4 with Ref2VA, a precomputed AdaLN table and heads-first attention enabled. Each requested **480 × 832, 271 frames at 24 fps, eight steps and guidance 1.0**. Two inspected MP4s contained 277 frames each, or **11.54 seconds** at 24 fps. The [public example](configs/h3/ref2va.yaml) requests 239 frames. See the [profile differences](docs/VELO-H3.md#how-h3-shares-the-machine) before comparing runs.
+
+| Render | Worker state | Render time | LLM requests completed | Median tokens/s per request | Below 10 tokens/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | First transformer load | 32m 11s | 44 | 45.35 | 9 |
+| 2 | Same worker, repeat | 15m 00s | 11 | 34.2 | 4 |
+| 3 | Same worker, repeat | 17m 16s | 19 | 7.0 | 11 |
+| 4 | First transformer load on another worker | 33m 16s | 17 | 31.6 | 6 |
+
+Times cover the worker's completed run, excluding queue wait. Repeat jobs reused the transformer and reloaded the text encoder. Inputs and concurrent work varied. Four production runs cannot isolate the effect of AdaLN, heads-first attention or worker reuse.
+
+**Language performance.** Qwen3.8-Flash-Next EXL3 at 3.05 bits per weight ran on veloGB10 v0.8.4 with six configured lanes, a 131,072-token ceiling, a shared 7 GB lazy Q8 KV pool and automatic SSD spill. The engine logged each request's output tokens per second over its wall time, including prompt processing. These rates differ from [steady prose decode](#single-stream) and [aggregate throughput](#concurrency).
+
+| When the request finished | Requests | Output tokens | Median tokens/s | 10th percentile | Below 10 tokens/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Outside renders | 693 | 269,002 | **81.5** | 32.3 | 38 (5.5%) |
+| During the four renders | 91 | 21,697 | **31.0** | 1.0 | 30 (33.0%) |
+
+The difference persisted for tool calls with 100–499 output tokens. Median speed was **89.5 tokens/s** outside renders (447 requests) and **39.6** during renders (49). Prompt length, cache reuse and concurrency still varied. For latency-sensitive jobs, schedule video away from busy language periods. See [how requests were counted](PROVENANCE.md#december-19-2026-production-measurements) and [memory during render 3](#memory-during-an-omni-render).
+
+### Earlier FastH3 QAD-v2
+
+The earlier queue ran MiniMax H3 through FastVideo with FastH3-QAD-v2 NVFP4. For this workload the LLM and image services stayed resident and ASR paused. The checkpoint, frame count and orientation differ from the Omni runs above.
 
 | Production queue profile | Output | Wall time per clip |
 | --- | --- | ---: |
@@ -199,6 +225,33 @@ The 115 G figure spans many compression events. It does not represent RAM held a
 
 Both renders predate the 82-hour device-counter window. The [queue policy](RECIPE.md#schedule-h3-video) keeps the language and image services resident while speech recognition pauses.
 
+### Memory during an Omni render
+
+On December 19, the Spark still had **12.1 GiB available** during denoising, even as Linux reported substantial memory stalls. Two short samples from [render 3](#fasth3-omni-with-velogb10) show why available memory alone can be misleading.
+
+| Host measurement | Before the job | During denoising |
+| --- | ---: | ---: |
+| Sample duration | 12 s | 15 s |
+| Available memory at sample end | 15.9 GiB | 12.1 GiB |
+| Swap occupied at sample end | 17.0 GiB | 28.9 GiB |
+| Time all active tasks stalled on memory (Linux PSI `full`) | <0.01% | **42.1%** |
+
+During text-encoder reload, the host paged out **2.55 GiB in about 11 seconds**. That is logical swap traffic. Physical SSD writes can differ with zswap. The later denoising sample showed 10.64 GiB in swap across 50 equal-sized H3 memory mappings that had occupied 11.10 GiB of RAM before the job. Their sizes match the offloaded transformer blocks. The mapping data alone cannot identify tensor contents.
+
+The lazy KV pool also released pages. Mapped memory fell from **6.60 to 6.13 GB**, rose to **6.90 GB** and fell to **6.27 GB** across successive observations. The engine's KV wait and forced length termination counters stayed at zero.
+
+### H3 worker memory peaks
+
+The systemd journal recorded these peaks across three successive worker lifetimes on December 18–19. The last row covers the worker that processed renders 1–3 above. Each column peaks independently. The worker's memory accounting covers only part of the Spark's shared memory use.
+
+| H3 worker settings | Memory peak | Swap peak |
+| --- | ---: | ---: |
+| Before precomputing AdaLN | 41.5 GiB | 42.7 GiB |
+| Precomputed AdaLN | 28.4 GiB | 17.4 GiB |
+| Precomputed AdaLN and heads-first attention | 28.0 GiB | 17.1 GiB |
+
+Workloads differed across these periods. The small difference between the last two rows cannot establish the effect of heads-first attention. The [25.28 GB AdaLN saving](docs/VELO-H3.md#what-the-table-saves) estimates transformer payload only.
+
 ### Read-only reference commands
 
 These Linux commands show the counters on a reader's machine. Identify the device that holds the filesystem and swap before interpreting `/proc/diskstats`. Compare readings over a known interval to separate short bursts from totals since boot.
@@ -209,7 +262,9 @@ nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader
 grep -E '^(MemTotal|MemAvailable|Cached|SwapTotal|SwapFree):' /proc/meminfo
 
 # Short activity sample
+cat /proc/pressure/memory
 vmstat 1 12
+cat /proc/pressure/memory
 
 # Physical storage counters
 cat /proc/diskstats

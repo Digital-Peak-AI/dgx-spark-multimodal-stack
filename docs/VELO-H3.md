@@ -11,7 +11,7 @@ Run Qwen Image first, Qwen3.8-Flash-Next second and one persistent FastVideo wor
 | [FastH3 Omni](../scripts/h3-run.sh) | Local directory `queue/` | Ref2VA, NVFP4, 8 forwards, one precomputed AdaLN table, 22 GiB PyTorch allocator setting |
 | Speech and agents | [Hermes guide](HERMES-INTEGRATION.md) | Gateway independent. ASR and extra voices outside the three-service boot sequence |
 
-The [earlier video timings](../BENCHMARKS.md#h3-video) used FastH3-QAD-v2. No throughput or quality comparison between those runs and this configuration is available.
+The [December 19 production timings](../BENCHMARKS.md#fasth3-omni-with-velogb10) cover four Omni renders alongside Flash-Next. The [earlier video timings](../BENCHMARKS.md#earlier-fasth3-qad-v2) used FastH3-QAD-v2. The two sets used different workloads and provide no controlled speed or quality comparison.
 
 ## 1. Prepare a fresh checkout
 
@@ -140,6 +140,8 @@ Treat spill data as sensitive prompt state. Check `findmnt -T /tmp` because `aut
 [The YAML](../configs/h3/ref2va.yaml) selects the Ref2VA modular pipeline, one GPU, TP/SP 1, no FSDP, NVFP4 `h3_dit_vsa`, layerwise DiT offload, VAE offload, unpinned memory and sequential loading. Warm startup loads the encoder. On demand the pipeline moves through encoding, transformer inference and decoding. H3's `lazy_module_load: false` is independent of veloGB10's lazy KV pool.
 
 [The launcher](../scripts/h3-run.sh) selects Triton VSA with BF16 fine attention, disables FP4 attention, FA4, PTX Blackwell attention and pinned swap, parks the video and audio VAEs, keeps zero extra transformer blocks resident and uses one offload buffer. It chunks the gate at 2,048 rows and the FFN at 4,096 tokens. The **22 GiB** setting limits the PyTorch CUDA allocator. Total process and system memory can exceed it.
+
+The [timed production jobs](../BENCHMARKS.md#fasth3-omni-with-velogb10) requested **271 frames** with heads-first attention enabled via `FASTVIDEO_H3_VSA_HEADS_FIRST_TILE=1`. The public queue validates **239 frames** and the launcher inherits that environment variable if set. To enable the same attention setting for a foreground worker, start it with `FASTVIDEO_H3_VSA_HEADS_FIRST_TILE=1 bash scripts/h3-run.sh` at step 3 above. The example retains its 239-frame schedule.
 
 ## 5. Submit a reference video
 
